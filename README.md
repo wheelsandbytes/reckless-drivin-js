@@ -79,6 +79,19 @@ The browser tests use Playwright with the locally installed Google Chrome (`chan
 - [ ] **Gamepad support:** map the Gamepad API onto the game controls (the original had USB gamepad
   support on OS X). Include analog steering and throttle if it plays well, and add button
   assignments to Configure Controls.
+- [ ] **Customization panel:** a panel to pick the starting level (dropdown, 1–10) and the vehicle
+  (type in a vehicle ID), the same choices the original offers when you hold Option and click
+  Start. It also lets you keep any add-ons always on with checkboxes (Turbo Engine, Spikes, Police
+  Jammer, and so on).
+
+## Additions
+
+Everything this port adds or changes beyond the original game is listed here. The
+[`original`](https://github.com/wheelsandbytes/reckless-drivin-js/tree/original) branch keeps the
+port as close to the original as possible and never gets these additions; `main` is the extended
+version.
+
+<!-- One bullet per addition, newest last: what it does, and how to turn it off if it can be. -->
 
 ## Differences from the original
 

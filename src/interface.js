@@ -503,7 +503,7 @@ function ConfigureInput(input) {
     const status = dlg.querySelector('[name=padStatus]');
     const refresh = () => {
       dlg.querySelectorAll('.rd-key[data-el]').forEach((b) => (b.textContent = keyName(codes[b.dataset.el])));
-      dlg.querySelectorAll('.rd-pad').forEach((b) => (b.textContent = padButtonName(pads[b.dataset.el])));
+      dlg.querySelectorAll('.rd-pad[data-el]').forEach((b) => (b.textContent = padButtonName(pads[b.dataset.el])));
       const ids = padStatus();
       status.textContent = ids.length ? `Gamepad: ${ids.join(', ')}` : 'No gamepad found. Connect one and press a button on it.';
     };
@@ -522,7 +522,7 @@ function ConfigureInput(input) {
         b.textContent = 'Press a key…';
       }),
     );
-    dlg.querySelectorAll('.rd-pad').forEach((b) =>
+    dlg.querySelectorAll('.rd-pad[data-el]').forEach((b) =>
       b.addEventListener('click', () => {
         waiting = null;
         refresh();

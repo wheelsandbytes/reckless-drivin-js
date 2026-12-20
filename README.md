@@ -1,8 +1,8 @@
 # Reckless Drivin’ — JavaScript port
 
 A browser port of Jonas Echterhoff’s classic Mac OS game *Reckless Drivin’* (2000), ported from the
-[original C source](../RecklessDrivin-master/) with help from the
-[Zig port](../open-reckless-drivin-main/)’s data-format work.
+[original C source](https://github.com/jechter/RecklessDrivin) with help from the
+[Zig port](https://github.com/natecraddock/open-reckless-drivin)’s data-format work.
 
 The goal is to match the original exactly first: the same 640×480 view, fixed 60 Hz simulation,
 physics, AI, rendering and sound. The game renders in software into a 16-bit RGB555 framebuffer,

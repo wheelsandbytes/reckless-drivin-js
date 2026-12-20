@@ -1,5 +1,6 @@
-// Keyboard and mouse input (input.c). Game controls are polled each frame like GetKeys(); the menus
-// consume a queue of mouse/key events.
+// Keyboard, mouse and gamepad input (input.c). Game controls are polled each frame like GetKeys();
+// the menus consume a queue of mouse/key events. The gamepad (gamepad.js) is an addition: it is
+// read once per simulation tick in Input() and combined with the keyboard.
 
 import {
   G, kFrameDuration, kForward, kBackward, kLeft, kRight, kKickdown, kBrake, kFire, kMissile, kAbort, kPause,
@@ -7,6 +8,9 @@ import {
 } from './state.js';
 import { sin, cos } from './trig.js';
 import { VEC2D_DotProduct, P2D } from './vec2d.js';
+import {
+  readPads, getPads, newPadState, padElement, padAmount, padSteering, steerToward, anyPadButton, kPadA, kPadB, kPadStart,
+} from './gamepad.js';
 
 const kMinSwitchDelay = 15;
 
@@ -54,6 +58,11 @@ let gameKeys = new Set();
 export const mouse = { x: 0, y: 0, down: false };
 const eventQueue = [];
 let eventWaiter = null;
+const pad = newPadState(); // read once per simulation tick in Input()
+const menuPad = newPadState(); // read every display frame for menus and dialogs
+let padTapped = false; // a pad button was pressed since the last poll, like `tapped`
+let padCapture = null;
+let padUsed = false;
 
 export function elementCodes(element) {
   const codes = [...(macKeyToCodes[G.prefs.keyCodes[element]] ?? [])];
@@ -116,6 +125,47 @@ export function initInput(canvas) {
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   updateKeyBindings();
+  requestAnimationFrame(pollMenuPad);
+}
+
+// Configure Controls uses this to take the next pad button press.
+export function setPadCapture(fn) {
+  padCapture = fn;
+}
+
+export function padStatus() {
+  return readPads(getPads()).ids;
+}
+
+export function padButtonHeld(button) {
+  return !!menuPad.pressed[button];
+}
+
+function onPadPress(button) {
+  padTapped = true;
+  if (padCapture) {
+    padCapture(button);
+    return;
+  }
+  const dialogs = [...document.querySelectorAll('.rd-dialog')].filter((d) => d.style.visibility !== 'hidden');
+  const dlg = dialogs.at(-1);
+  if (dlg) {
+    if (button === kPadA || button === kPadStart) dlg.querySelector('.rd-default')?.click();
+    else if (button === kPadB) dlg.querySelector('[name=cancel]')?.click();
+    return;
+  }
+  pushEvent({ type: 'padbutton', button, time: performance.now() });
+}
+
+// Turns pad button presses into events for menus, pause and dialogs. This doesn't affect driving,
+// which reads the pad in Input().
+function pollMenuPad() {
+  const was = [...menuPad.pressed];
+  readPads(getPads(), menuPad);
+  menuPad.pressed.forEach((p, i) => {
+    if (p && !was[i]) onPadPress(i);
+  });
+  requestAnimationFrame(pollMenuPad);
 }
 
 // Waits for the next queued event, or returns null after timeoutMs.
@@ -136,15 +186,37 @@ export function waitEvent(timeoutMs) {
 export function FlushEvents() {
   eventQueue.length = 0;
   tapped.clear();
+  padTapped = false;
 }
 
 export function anyKeyDown() {
-  return down.size > 0 || tapped.size > 0;
+  return down.size > 0 || tapped.size > 0 || padTapped;
+}
+
+function KeyElement(element) {
+  for (const c of elementCodes(element)) if (down.has(c) || tapped.has(c)) return true;
+  return false;
 }
 
 function GetElement(element) {
-  for (const c of elementCodes(element)) if (down.has(c) || tapped.has(c)) return true;
-  return false;
+  return KeyElement(element) || padElement(pad, G.prefs, element);
+}
+
+// How far Forward/Backward is held: 1 from the keyboard, the trigger travel from an analog pad.
+function ElementAmount(element) {
+  return KeyElement(element) ? 1 : padAmount(pad, G.prefs, element);
+}
+
+function PollGamepad() {
+  const wasConnected = pad.connected;
+  readPads(getPads(), pad);
+  if (pad.connected) {
+    if (anyPadButton(pad) || padSteering(pad, G.prefs) !== null) padUsed = true;
+  } else {
+    // Pause if the pad that was driving goes away (unplugged, or out of battery).
+    if (wasConnected && padUsed && G.gameOn) G.pauseRequested = true;
+    padUsed = false;
+  }
 }
 
 const gInputData = newInputData();
@@ -167,6 +239,7 @@ function ThrottleReset(throttle) {
 }
 
 export function Input() {
+  PollGamepad();
   const p = G.playerObj;
   const playerVelo = Math.trunc(VEC2D_DotProduct(p.velo, P2D(sin(p.dir), cos(p.dir))));
   let axState = 0;
@@ -183,16 +256,20 @@ export function Input() {
     switchRequest = true;
     gSwitchDelayStart = G.frameCount - kMinSwitchDelay;
   };
+  // 1 for the keyboard and digital pad buttons, so the clamps below change nothing for them.
+  const amount = axState === 1 ? ElementAmount(kForward) : axState === -1 ? ElementAmount(kBackward) : 0;
   switch (axState) {
     case 1:
       if (!gInputData.reverse) {
         gInputData.throttle += 3 * kFrameDuration;
         if (gInputData.throttle > 1) gInputData.throttle = 1;
+        if (gInputData.throttle > amount) gInputData.throttle = amount;
         gInputData.brake = 0;
         if (playerVelo < 0) requestSwitch();
       } else {
         gInputData.brake += kFrameDuration * 6;
         if (gInputData.brake > 1) gInputData.brake = 1;
+        if (gInputData.brake > amount) gInputData.brake = amount;
         gInputData.throttle = ThrottleReset(gInputData.throttle);
         if (!playerVelo) switchRequest = true;
         if (playerVelo > 0) requestSwitch();
@@ -202,11 +279,13 @@ export function Input() {
       if (gInputData.reverse) {
         gInputData.throttle -= 3 * kFrameDuration;
         if (gInputData.throttle < -1) gInputData.throttle = -1;
+        if (gInputData.throttle < -amount) gInputData.throttle = -amount;
         gInputData.brake = 0;
         if (playerVelo > 0) requestSwitch();
       } else {
         gInputData.brake += kFrameDuration * 6;
         if (gInputData.brake > 1) gInputData.brake = 1;
+        if (gInputData.brake > amount) gInputData.brake = amount;
         gInputData.throttle = ThrottleReset(gInputData.throttle);
         if (!playerVelo) switchRequest = true;
         if (playerVelo < 0) requestSwitch();
@@ -225,7 +304,10 @@ export function Input() {
   axState = 0;
   if (GetElement(kRight)) axState = 1;
   if (GetElement(kLeft)) axState = -1;
-  switch (axState) {
+  // Analog steering (gamepad stick, when the preference is on and no digital steering is held).
+  const steerTarget = axState ? null : padSteering(pad, G.prefs);
+  if (steerTarget !== null) gInputData.steering = steerToward(gInputData.steering, steerTarget, kFrameDuration);
+  else switch (axState) {
     case 1:
       // Original quirk: steering snaps by 8 when it had the opposite sign.
       gInputData.steering += gInputData.steering < 0 ? 8 : 3 * kFrameDuration;
@@ -272,6 +354,7 @@ export function Input() {
     }
   }
   tapped.clear();
+  padTapped = false;
   if (switchRequest && G.frameCount >= gSwitchDelayStart + kMinSwitchDelay) gInputData.reverse = gInputData.reverse ? 0 : 1;
   return gInputData;
 }

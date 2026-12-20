@@ -18,9 +18,27 @@ body {
 
 #screen {
   display: block;
-  width: 640px;
-  height: 480px;
+  width: 100%;
+  height: 100%;
+  /* Nearest-neighbor scaling (src/scale.js); older engines fall back to the earlier values. */
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: crisp-edges;
   image-rendering: pixelated;
+}
+
+/* Scaled view (the default; ?scale=off keeps the fixed 640x480 view above). src/scale.js sets
+   #game's size and position in CSS pixels and --rd-scale (CSS pixels per game pixel). */
+html:not([data-scale=off]) body {
+  overflow: hidden;
+}
+
+html:not([data-scale=off]) #game {
+  position: absolute;
+}
+
+/* Dialogs grow and shrink with the game, so they cover the same part of the screen at any size. */
+.rd-dialog {
+  zoom: var(--rd-scale, 1);
 }
 
 /* Classic Mac OS style modal dialogs */

@@ -10,6 +10,7 @@ import { initInput, waitEvent } from './input.js';
 import { LoadPrefs } from './preferences.js';
 import { ShowPicScreen, InitInterface, Eventloop, setCursorVisible } from './interface.js';
 import { GameFrame } from './gameframe.js';
+import { initScale } from './scale.js';
 
 async function Init(canvas) {
   initScreen(canvas);
@@ -47,6 +48,7 @@ function showMessage(lines) {
 
 async function main() {
   const canvas = document.getElementById('screen');
+  initScale(document.getElementById('game'));
   try {
     await Init(canvas);
     for (;;) {

@@ -76,6 +76,8 @@ function pushEvent(e) {
 }
 
 export function initInput(canvas) {
+  // Maps client coordinates to game pixels through the canvas's on-screen rect, so it holds at any
+  // CSS scale (src/scale.js). Points outside the canvas map outside 0..639 / 0..479, as before.
   const toCanvas = (e) => {
     const r = canvas.getBoundingClientRect();
     return { x: Math.floor(((e.clientX - r.left) * canvas.width) / r.width), y: Math.floor(((e.clientY - r.top) * canvas.height) / r.height) };

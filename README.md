@@ -74,11 +74,28 @@ The browser tests use Playwright with the locally installed Google Chrome (`chan
 
 ## To do
 
-- [ ] **Scaling:** scale the 640×480 screen to fit the browser window. Keep the aspect ratio with
-  letterboxing, use nearest-neighbor scaling, and map mouse coordinates back to game pixels.
 - [ ] **Gamepad support:** map the Gamepad API onto the game controls (the original had USB gamepad
   support on OS X). Include analog steering and throttle if it plays well, and add button
   assignments to Configure Controls.
+- [ ] **Customization panel:** a panel to pick the starting level (dropdown, 1–10) and the vehicle
+  (type in a vehicle ID), the same choices the original offers when you hold Option and click
+  Start. It also lets you keep any add-ons always on with checkboxes (Turbo Engine, Spikes, Police
+  Jammer, and so on).
+
+## Additions
+
+Everything this port adds or changes beyond the original game is listed here. The
+[`original`](https://github.com/wheelsandbytes/reckless-drivin-js/tree/original) branch keeps the
+port as close to the original as possible and never gets these additions; `main` is the extended
+version.
+
+<!-- One bullet per addition, newest last: what it does, and how to turn it off if it can be. -->
+
+- **Scaling.** The 640×480 screen is scaled to fit the window, letterboxed to keep 4:3, with
+  nearest-neighbor (pixelated) scaling. The dialogs scale with it, and mouse clicks map back to game
+  pixels. It follows window resizes and devicePixelRatio changes. Only the presentation changes: the
+  game still renders into the same 640×480 framebuffer. Add `?scale=integer` to use whole multiples
+  of 640×480 in device pixels only, or `?scale=off` for the original fixed 640×480 view.
 
 ## Differences from the original
 

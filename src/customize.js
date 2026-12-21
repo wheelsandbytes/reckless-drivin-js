@@ -5,8 +5,8 @@
 import { G } from './state.js';
 import { setReservedRight } from './scale.js';
 import {
-  addOnChoices, defaultCustomization, isCustomized, parseVehicleID, parseLives, loadCustomization,
-  saveCustomization, kMaxLives,
+  addOnChoices, defaultCustomization, isCustomized, parseVehicleID, parseLives, parseWeapons,
+  loadCustomization, saveCustomization, kMaxLives, kMaxWeapons,
 } from './customization.js';
 
 const kCollapsedKey = 'rd-customize-collapsed';
@@ -52,6 +52,12 @@ export function initCustomizePanel() {
       <label class="rd-field">Lives:
         <input name="lives" type="text" size="3" maxlength="3" inputmode="numeric" autocomplete="off" disabled></label>
       <p class="rd-error" data-role="livesError" role="alert"></p>
+      <label class="rd-field">Mines:
+        <input name="mines" type="text" size="3" maxlength="3" inputmode="numeric" autocomplete="off" disabled></label>
+      <p class="rd-error" data-role="minesError" role="alert"></p>
+      <label class="rd-field">Missiles:
+        <input name="missiles" type="text" size="3" maxlength="3" inputmode="numeric" autocomplete="off" disabled></label>
+      <p class="rd-error" data-role="missilesError" role="alert"></p>
       <fieldset><legend>Add-ons always on</legend>${addOns}</fieldset>
       <p class="rd-status" data-role="status" aria-live="polite"></p>
       <p class="rd-small">These apply at the next game start.</p>
@@ -68,6 +74,8 @@ export function initCustomizePanel() {
   const level = q('[name=level]');
   const car = q('[name=car]');
   const lives = q('[name=lives]');
+  const mines = q('[name=mines]');
+  const missiles = q('[name=missiles]');
   const quietSirens = q('[name=quietSirens]');
   const boxes = [...panel.querySelectorAll('[name=addon]')];
   let ready = false;
@@ -96,6 +104,8 @@ export function initCustomizePanel() {
     level.value = String(c.level);
     car.value = String(c.car);
     lives.value = String(c.lives);
+    mines.value = String(c.mines);
+    missiles.value = String(c.missiles);
     quietSirens.checked = c.quietSirens;
     for (const b of boxes) b.checked = !!(c.addOns & Number(b.value));
   };
@@ -114,11 +124,18 @@ export function initCustomizePanel() {
     flag(car, 'carError', id === null ? `No such vehicle! Not saved; the game will use #${saved.car}.` : '');
     const n = parseLives(lives.value);
     flag(lives, 'livesError', n === null ? `Enter 1 to ${kMaxLives}. Not saved; the game will use ${saved.lives}.` : '');
+    const weapons = {};
+    for (const [field, name] of [[mines, 'mines'], [missiles, 'missiles']]) {
+      weapons[name] = parseWeapons(field.value);
+      flag(field, `${name}Error`, weapons[name] === null ? `Enter 0 to ${kMaxWeapons}. Not saved; the game will use ${saved[name]}.` : '');
+    }
     const c = {
       level: Number(level.value),
       car: id ?? saved.car,
       addOns: boxes.reduce((m, b) => (b.checked ? m | Number(b.value) : m), 0),
       lives: n ?? saved.lives,
+      mines: weapons.mines ?? saved.mines,
+      missiles: weapons.missiles ?? saved.missiles,
       quietSirens: quietSirens.checked,
     };
     saveCustomization(localStorage, c);

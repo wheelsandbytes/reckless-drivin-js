@@ -97,13 +97,15 @@ version.
   space left of it; its Customize tab collapses and reopens it, and narrow windows start collapsed)
   sets the **starting level** (1–10; finishing it continues to the next level as usual), a
   **vehicle** by object type ID (checked against pack 128 like the testing dialog; unknown IDs are
-  flagged and not saved), the **lives** to start with (1–99; the original gives 3), and **add-ons
-  always on** (Turbo Engine, Spikes, Police Jammer, Add-ons Lock), which stay on for every level and
-  come back after losing a life. These apply at the next game start. **Police sirens at half
-  volume** applies right away and only affects the siren. Settings are saved in localStorage under
-  `rd-customize`, apart from the game's preferences and high scores. While the level, vehicle, lives
-  or add-ons differ from the defaults, high scores and best lap times are disabled (the quieter
-  sirens don't count). To turn it off, press **Reset to defaults** in the panel.
+  flagged and not saved), the **lives** to start with (1–99; the original gives 3), starting
+  **mines** and **missiles** (0–99 each; the original starts with none, and they carry over between
+  levels and are lost on death as usual), and **add-ons always on** (Turbo Engine, Spikes, Police
+  Jammer, Add-ons Lock), which stay on for every level and come back after losing a life. These
+  apply at the next game start. **Police sirens at half volume** applies right away and only affects
+  the siren. Settings are saved in localStorage under `rd-customize`, apart from the game's
+  preferences and high scores. While the level, vehicle, lives, mines, missiles or add-ons differ
+  from the defaults, high scores and best lap times are disabled (the quieter sirens don't count).
+  To turn it off, press **Reset to defaults** in the panel.
 
 ## Differences from the original
 

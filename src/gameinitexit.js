@@ -103,6 +103,9 @@ export async function StartGame(lcheat) {
   G.customized = isCustomized(custom);
   G.forcedAddOns = custom.addOns;
   G.playerLives = custom.lives;
+  // Like the original's zero, these carry over between levels and are lost when you die.
+  G.numMines = custom.mines;
+  G.numMissiles = custom.missiles;
   if (!lcheat) {
     G.levelID = Math.min(custom.level, NumLevels()) - 1;
     G.playerCarID = custom.car;

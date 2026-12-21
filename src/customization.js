@@ -16,14 +16,17 @@ const kAllAddOns = addOnChoices.reduce((m, a) => m | a.bit, 0);
 // The original's starting lives (gameinitexit.c StartGame).
 export const kDefaultLives = 3;
 export const kMaxLives = 99; // the HUD shows two digits
+export const kMaxWeapons = 99; // starting mines and missiles; the original starts with none
 
-// level, car, addOns and lives change the game; quietSirens only plays the police siren at half
-// volume, so it doesn't count as a change for high scores.
+// level, car, addOns, lives, mines and missiles change the game; quietSirens only plays the
+// police siren at half volume, so it doesn't count as a change for high scores.
 export function defaultCustomization() {
-  return { level: 1, car: kNormalPlayerCarID, addOns: 0, lives: kDefaultLives, quietSirens: false };
+  return { level: 1, car: kNormalPlayerCarID, addOns: 0, lives: kDefaultLives, mines: 0, missiles: 0, quietSirens: false };
 }
 
-const validLives = (n) => Number.isInteger(n) && n >= 1 && n <= kMaxLives;
+const inRange = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+const validLives = (n) => inRange(n, 1, kMaxLives);
+const validWeapons = (n) => inRange(n, 0, kMaxWeapons);
 
 // Fills in missing or bad fields with defaults (prefs saved before this existed have none).
 export function normalizeCustomization(c, numLevels = 10) {
@@ -33,14 +36,19 @@ export function normalizeCustomization(c, numLevels = 10) {
   const car = Number.isInteger(c.car) ? c.car : d.car;
   const addOns = Number.isInteger(c.addOns) ? c.addOns & kAllAddOns : d.addOns;
   const lives = validLives(c.lives) ? c.lives : d.lives;
+  const mines = validWeapons(c.mines) ? c.mines : d.mines;
+  const missiles = validWeapons(c.missiles) ? c.missiles : d.missiles;
   const quietSirens = typeof c.quietSirens === 'boolean' ? c.quietSirens : d.quietSirens;
-  return { level, car, addOns, lives, quietSirens };
+  return { level, car, addOns, lives, mines, missiles, quietSirens };
 }
 
 // True if the settings change the game (high scores are then disabled).
 export function isCustomized(c) {
   const d = defaultCustomization();
-  return c.level !== d.level || c.car !== d.car || c.addOns !== d.addOns || c.lives !== d.lives;
+  return (
+    c.level !== d.level || c.car !== d.car || c.addOns !== d.addOns || c.lives !== d.lives ||
+    c.mines !== d.mines || c.missiles !== d.missiles
+  );
 }
 
 const isDefault = (c) => !isCustomized(c) && c.quietSirens === defaultCustomization().quietSirens;
@@ -54,13 +62,18 @@ export function parseVehicleID(text, hasObjectType) {
   return hasObjectType(id) ? id : null;
 }
 
-// Parses the lives field: a whole number from 1 to 99. Returns it, or null.
-export function parseLives(text) {
+const parseWhole = (text, valid) => {
   const s = String(text).trim();
   if (!/^\d+$/.test(s)) return null;
   const n = Number(s);
-  return validLives(n) ? n : null;
-}
+  return valid(n) ? n : null;
+};
+
+// Parses the lives field: a whole number from 1 to 99. Returns it, or null.
+export const parseLives = (text) => parseWhole(text, validLives);
+
+// Parses the Mines and Missiles fields: a whole number from 0 to 99. Returns it, or null.
+export const parseWeapons = (text) => parseWhole(text, validWeapons);
 
 export const kCustomizeKey = 'rd-customize';
 

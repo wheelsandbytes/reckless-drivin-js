@@ -106,12 +106,20 @@ try {
     await page.fill(`${P} [name=lives]`, bad);
     assert.match(await page.textContent(`${P} [data-role=livesError]`), /Enter 1 to 99/, bad);
   }
+  for (const name of ['mines', 'missiles']) {
+    for (const bad of ['-1', '100', 'x', '2.5']) {
+      await page.fill(`${P} [name=${name}]`, bad);
+      assert.match(await page.textContent(`${P} [data-role=${name}Error]`), /Enter 0 to 99/, `${name} ${bad}`);
+    }
+  }
   assert.equal(await saved(), null);
   await page.screenshot({ path: join(out, 'customize-panel-invalid-800x600.png') });
 
   // Quieter sirens alone: saved, applied at once, and high scores stay on.
   await page.fill(`${P} [name=lives]`, '3');
   await page.fill(`${P} [name=car]`, '128');
+  await page.fill(`${P} [name=mines]`, '0');
+  await page.fill(`${P} [name=missiles]`, '0');
   await page.check(`${P} [name=quietSirens]`);
   assert.equal(await G('G.sirenVolume'), 0.5);
   assert.match(await statusText(), /High Scores are enabled/);
@@ -123,7 +131,7 @@ try {
   assert.equal(await page.textContent(`${P} [data-role=carError]`), '');
   for (const bit of [kAddOnTurbo, kAddOnSpikes, kAddOnLock]) await page.check(`${P} [name=addon][value="${bit}"]`);
   assert.match(await statusText(), /High Scores are disabled/);
-  assert.deepEqual(await saved(), { level: 9, car: kVehicle, addOns: forced, lives: 3, quietSirens: true });
+  assert.deepEqual(await saved(), { level: 9, car: kVehicle, addOns: forced, lives: 3, mines: 0, missiles: 0, quietSirens: true });
   for (const [w, h] of [[800, 600], [1440, 900], [640, 480]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(300);
@@ -155,6 +163,8 @@ try {
   await page.selectOption(`${P} [name=level]`, '2');
   await page.uncheck(`${P} [name=addon][value="${kAddOnTurbo}"]`);
   await page.fill(`${P} [name=lives]`, '7');
+  await page.fill(`${P} [name=mines]`, '12');
+  await page.fill(`${P} [name=missiles]`, '7');
   await page.fill(`${P} [name=car]`, '128'); // the standard car dies reliably in the grass
   await page.uncheck(`${P} [name=quietSirens]`);
   await blur();
@@ -208,6 +218,15 @@ try {
   assert.equal(s.player.type, 128);
   assert.equal(s.lives, 7);
   assert.equal((await G('G.playerAddOns')) & kAddOnTurbo, 0);
+  assert.deepEqual(await G('[G.numMines, G.numMissiles]'), [12, 7]);
+  await page.waitForTimeout(1500); // let the level-start effect finish
+  await page.locator('#screen').screenshot({ path: join(out, 'customize-hud-12-mines-7-missiles.png') });
+  // Fire one of each (Z drops a mine, X fires a missile).
+  await page.keyboard.press('KeyZ');
+  await page.waitForTimeout(200);
+  await page.keyboard.press('KeyX');
+  await page.waitForTimeout(200);
+  assert.deepEqual(await G('[G.numMines, G.numMissiles]'), [11, 6]);
   await crash();
   await page.waitForTimeout(300);
   assert.equal((await state(page)).lives, 6, 'one life lost');
@@ -221,12 +240,45 @@ try {
   await page.waitForFunction(() => window.RD.G.playerLives === 100, null, { timeout: 5000 });
   await page.waitForTimeout(300);
   await page.locator('#screen').screenshot({ path: join(out, 'customize-hud-100-lives.png') });
+  // 99 mines and missiles, then a crate's +5: the counters just get a third digit, as in the
+  // original (they're drawn as text, not fixed-width digits).
+  await page.evaluate(() => {
+    const G = window.RD.G;
+    G.numMines = 99;
+    G.numMissiles = 99;
+  });
+  await page.waitForTimeout(300);
+  await page.locator('#screen').screenshot({ path: join(out, 'customize-hud-99-weapons.png') });
+  await page.evaluate(() => {
+    const G = window.RD.G;
+    G.numMines += 5;
+    G.numMissiles += 5;
+  });
+  await page.waitForTimeout(300);
+  await page.locator('#screen').screenshot({ path: join(out, 'customize-hud-104-weapons.png') });
+  assert.deepEqual(await G('[G.numMines, G.numMissiles]'), [104, 104]);
   await abort();
 
   // Lives only (everything else default) still disables high scores.
   await page.click(`${P} [name=reset]`);
   await page.fill(`${P} [name=lives]`, '5');
   assert.match(await statusText(), /High Scores are disabled/);
+  // So do mines or missiles alone; 99 is accepted and saved.
+  for (const name of ['mines', 'missiles']) {
+    await page.click(`${P} [name=reset]`);
+    await page.fill(`${P} [name=${name}]`, '99');
+    assert.equal(await page.textContent(`${P} [data-role=${name}Error]`), '');
+    assert.equal((await saved())[name], 99);
+    assert.match(await statusText(), /High Scores are disabled/, name);
+  }
+  // Starting with 99 of each.
+  await page.fill(`${P} [name=mines]`, '99');
+  await blur();
+  await page.keyboard.press('KeyS');
+  await started();
+  assert.deepEqual(await G('[G.numMines, G.numMissiles]'), [99, 99]);
+  assert.equal(await G('G.lCheat'), true);
+  await abort();
 
   // Reset to defaults clears the key, and the next game is the normal one.
   await page.check(`${P} [name=quietSirens]`);
@@ -237,6 +289,8 @@ try {
   assert.equal(await page.inputValue(`${P} [name=level]`), '1');
   assert.equal(await page.inputValue(`${P} [name=car]`), '128');
   assert.equal(await page.inputValue(`${P} [name=lives]`), '3');
+  assert.equal(await page.inputValue(`${P} [name=mines]`), '0');
+  assert.equal(await page.inputValue(`${P} [name=missiles]`), '0');
   assert.equal((await page.$$(`${P} input[type=checkbox]:checked`)).length, 0);
   await blur();
   await page.keyboard.press('KeyS');
@@ -245,6 +299,7 @@ try {
   assert.equal(s.level, 1);
   assert.equal(s.player.type, 128);
   assert.equal(s.lives, 3);
+  assert.deepEqual(await G('[G.numMines, G.numMissiles]'), [0, 0]);
   assert.equal(await G('G.playerAddOns'), 0);
   assert.equal(await G('G.lCheat'), false, 'high scores enabled again');
   await abort();

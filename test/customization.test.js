@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addOnChoices, defaultCustomization, normalizeCustomization, isCustomized, parseVehicleID, parseLives,
+  addOnChoices, defaultCustomization, normalizeCustomization, isCustomized, parseVehicleID, parseLives, parseWeapons,
   loadCustomization, saveCustomization, kCustomizeKey,
 } from '../src/customization.js';
 import { kAddOnTurbo, kAddOnSpikes, kAddOnCop, kAddOnLock } from '../src/state.js';
@@ -14,7 +14,7 @@ test('one checkbox per add-on, named as in the game', () => {
 });
 
 test('defaults are the normal game and are not customized', () => {
-  assert.deepEqual(defaultCustomization(), { level: 1, car: 128, addOns: 0, lives: 3, quietSirens: false });
+  assert.deepEqual(defaultCustomization(), { level: 1, car: 128, addOns: 0, lives: 3, mines: 0, missiles: 0, quietSirens: false });
   assert.equal(isCustomized(defaultCustomization()), false);
 });
 
@@ -24,6 +24,8 @@ test('any change from the defaults counts as customized', () => {
   assert.equal(isCustomized({ ...d, car: 129 }), true);
   assert.equal(isCustomized({ ...d, addOns: kAddOnSpikes }), true);
   assert.equal(isCustomized({ ...d, lives: 7 }), true);
+  assert.equal(isCustomized({ ...d, mines: 12 }), true);
+  assert.equal(isCustomized({ ...d, missiles: 1 }), true);
 });
 
 test('quieter sirens are audio only and keep high scores', () => {
@@ -37,6 +39,8 @@ test('normalize fills in missing or bad fields (older or damaged saves)', () => 
   assert.deepEqual(normalizeCustomization({ level: 4 }), { ...d, level: 4 });
   assert.deepEqual(normalizeCustomization({ level: 11, car: '130', addOns: 1.5, lives: 100, quietSirens: 1 }), d);
   assert.deepEqual(normalizeCustomization({ lives: 0 }), d);
+  assert.deepEqual(normalizeCustomization({ mines: -1, missiles: 100 }), d);
+  assert.deepEqual(normalizeCustomization({ mines: 99, missiles: 0 }), { ...d, mines: 99 });
   assert.deepEqual(
     normalizeCustomization({ level: 0, car: 200, addOns: kAddOnTurbo | 1, lives: 99, quietSirens: true }),
     { ...d, car: 200, addOns: kAddOnTurbo, lives: 99, quietSirens: true },
@@ -58,6 +62,13 @@ test('lives must be whole numbers from 1 to 99', () => {
   assert.equal(parseLives(' 99 '), 99);
   assert.equal(parseLives('1'), 1);
   for (const bad of ['0', '100', '-1', '2.5', 'x', '']) assert.equal(parseLives(bad), null, bad);
+});
+
+test('mines and missiles must be whole numbers from 0 to 99', () => {
+  assert.equal(parseWeapons('0'), 0);
+  assert.equal(parseWeapons('12'), 12);
+  assert.equal(parseWeapons(' 99 '), 99);
+  for (const bad of ['100', '-1', '2.5', 'x', '', '1e1']) assert.equal(parseWeapons(bad), null, bad);
 });
 
 test('storage: own key, defaults remove it, bad data reads as defaults', () => {

@@ -68,6 +68,7 @@ node test/smoke.mjs      # browser: menu, start, drive (screenshots in test/out/
 node test/levels.mjs     # browser: load and drive every level
 node test/flow.mjs       # browser: pause, finish a level, game over, high score entry
 node test/credits.mjs    # browser: finish level 10, end credits, weapons
+node test/customize.mjs  # browser: customization panel, layout, applied settings, high scores off, reset
 ```
 
 The browser tests use Playwright with the locally installed Google Chrome (`channel: 'chrome'`).
@@ -77,10 +78,6 @@ The browser tests use Playwright with the locally installed Google Chrome (`chan
 - [ ] **Gamepad support:** map the Gamepad API onto the game controls (the original had USB gamepad
   support on OS X). Include analog steering and throttle if it plays well, and add button
   assignments to Configure Controls.
-- [ ] **Customization panel:** a panel to pick the starting level (dropdown, 1–10) and the vehicle
-  (type in a vehicle ID), the same choices the original offers when you hold Option and click
-  Start. It also lets you keep any add-ons always on with checkboxes (Turbo Engine, Spikes, Police
-  Jammer, and so on).
 
 ## Additions
 
@@ -96,6 +93,17 @@ version.
   pixels. It follows window resizes and devicePixelRatio changes. Only the presentation changes: the
   game still renders into the same 640×480 framebuffer. Add `?scale=integer` to use whole multiples
   of 640×480 in device pixels only, or `?scale=off` for the original fixed 640×480 view.
+- **Customization panel.** A side panel to the right of the game (the scaled game fits into the
+  space left of it; its Customize tab collapses and reopens it, and narrow windows start collapsed)
+  sets the **starting level** (1–10; finishing it continues to the next level as usual), a
+  **vehicle** by object type ID (checked against pack 128 like the testing dialog; unknown IDs are
+  flagged and not saved), the **lives** to start with (1–99; the original gives 3), and **add-ons
+  always on** (Turbo Engine, Spikes, Police Jammer, Add-ons Lock), which stay on for every level and
+  come back after losing a life. These apply at the next game start. **Police sirens at half
+  volume** applies right away and only affects the siren. Settings are saved in localStorage under
+  `rd-customize`, apart from the game's preferences and high scores. While the level, vehicle, lives
+  or add-ons differ from the defaults, high scores and best lap times are disabled (the quieter
+  sirens don't count). To turn it off, press **Reset to defaults** in the panel.
 
 ## Differences from the original
 

@@ -1,0 +1,159 @@
+// Customization panel (an addition, not in the original): an HTML side panel to the right of the
+// game to pick the starting level and vehicle and keep add-ons always on. Settings are saved on
+// every change under their own localStorage key and are read once, when a game starts.
+
+import { G } from './state.js';
+import { setReservedRight } from './scale.js';
+import {
+  addOnChoices, defaultCustomization, isCustomized, parseVehicleID, parseLives, loadCustomization,
+  saveCustomization, kMaxLives,
+} from './customization.js';
+
+const kCollapsedKey = 'rd-customize-collapsed';
+// Below this window width the panel starts collapsed, unless the player opened it before.
+const kNarrowWidth = 800;
+
+function loadCollapsed() {
+  try {
+    const v = localStorage.getItem(kCollapsedKey);
+    if (v !== null) return v === '1';
+  } catch {
+    // storage unavailable
+  }
+  return window.innerWidth < kNarrowWidth;
+}
+
+function saveCollapsed(collapsed) {
+  try {
+    localStorage.setItem(kCollapsedKey, collapsed ? '1' : '0');
+  } catch {
+    // storage unavailable
+  }
+}
+
+// Builds the panel. Its fields stay disabled until enableCustomizePanel() runs, once the game data
+// (levels and vehicle types) is loaded.
+export function initCustomizePanel() {
+  const panel = document.createElement('aside');
+  panel.id = 'rd-customize';
+  panel.setAttribute('aria-label', 'Customize');
+  const addOns = addOnChoices
+    .map((a) => `<label><input type="checkbox" name="addon" value="${a.bit}" disabled> ${a.name}</label>`)
+    .join('');
+  panel.innerHTML = `
+    <button type="button" class="rd-tab" aria-controls="rd-customize-body" title="Customize"><span>Customize</span></button>
+    <div class="rd-panel-body" id="rd-customize-body">
+      <p class="rd-title">Customize</p>
+      <label class="rd-field">Starting Level:
+        <select name="level" disabled><option>1</option></select></label>
+      <label class="rd-field">Vehicle#:
+        <input name="car" type="text" size="6" inputmode="numeric" autocomplete="off" spellcheck="false" disabled></label>
+      <p class="rd-error" data-role="carError" role="alert"></p>
+      <label class="rd-field">Lives:
+        <input name="lives" type="text" size="3" maxlength="3" inputmode="numeric" autocomplete="off" disabled></label>
+      <p class="rd-error" data-role="livesError" role="alert"></p>
+      <fieldset><legend>Add-ons always on</legend>${addOns}</fieldset>
+      <p class="rd-status" data-role="status" aria-live="polite"></p>
+      <p class="rd-small">These apply at the next game start.</p>
+      <fieldset><legend>Sound</legend>
+        <label><input type="checkbox" name="quietSirens" disabled> Police sirens at half volume</label>
+        <p class="rd-small">Applies right away; High Scores stay enabled.</p></fieldset>
+      <p class="rd-small">Esc returns the keyboard to the game.</p>
+      <button type="button" name="reset" disabled>Reset to defaults</button>
+    </div>`;
+  document.body.appendChild(panel);
+
+  const q = (sel) => panel.querySelector(sel);
+  const tab = q('.rd-tab');
+  const level = q('[name=level]');
+  const car = q('[name=car]');
+  const lives = q('[name=lives]');
+  const quietSirens = q('[name=quietSirens]');
+  const boxes = [...panel.querySelectorAll('[name=addon]')];
+  let ready = false;
+
+  const setCollapsed = (collapsed) => {
+    panel.classList.toggle('rd-collapsed', collapsed);
+    tab.setAttribute('aria-expanded', String(!collapsed));
+    tab.title = collapsed ? 'Show the customization panel' : 'Hide the customization panel';
+  };
+  setCollapsed(loadCollapsed());
+  tab.addEventListener('click', () => {
+    const collapsed = !panel.classList.contains('rd-collapsed');
+    setCollapsed(collapsed);
+    saveCollapsed(collapsed);
+  });
+
+  // Keep the scaled game clear of the panel.
+  const reserve = () => {
+    if (getComputedStyle(panel).position === 'fixed') setReservedRight(panel.getBoundingClientRect().width);
+  };
+  new ResizeObserver(reserve).observe(panel);
+  reserve();
+
+  const hasObjectType = (id) => !!G.data?.packs?.get(128)?.entries.has(id);
+  const show = (c) => {
+    level.value = String(c.level);
+    car.value = String(c.car);
+    lives.value = String(c.lives);
+    quietSirens.checked = c.quietSirens;
+    for (const b of boxes) b.checked = !!(c.addOns & Number(b.value));
+  };
+  // Marks a text field valid or not.
+  const flag = (input, errorRole, message) => {
+    q(`[data-role=${errorRole}]`).textContent = message;
+    input.classList.toggle('rd-invalid', !!message);
+    input.setAttribute('aria-invalid', String(!!message));
+  };
+  // Saves what the panel shows. An invalid text field is flagged and not saved; the game keeps
+  // using the last saved value for it.
+  const update = () => {
+    if (!ready) return;
+    const saved = loadCustomization(localStorage);
+    const id = parseVehicleID(car.value, hasObjectType);
+    flag(car, 'carError', id === null ? `No such vehicle! Not saved; the game will use #${saved.car}.` : '');
+    const n = parseLives(lives.value);
+    flag(lives, 'livesError', n === null ? `Enter 1 to ${kMaxLives}. Not saved; the game will use ${saved.lives}.` : '');
+    const c = {
+      level: Number(level.value),
+      car: id ?? saved.car,
+      addOns: boxes.reduce((m, b) => (b.checked ? m | Number(b.value) : m), 0),
+      lives: n ?? saved.lives,
+      quietSirens: quietSirens.checked,
+    };
+    saveCustomization(localStorage, c);
+    G.sirenVolume = c.quietSirens ? 0.5 : 1;
+    const on = isCustomized(c);
+    const status = q('[data-role=status]');
+    status.textContent = on ? 'Changed from the defaults: High Scores are disabled!' : 'Defaults: High Scores are enabled.';
+    status.classList.toggle('rd-warning', on);
+    panel.classList.toggle('rd-active', on);
+  };
+  panel.addEventListener('input', update);
+  panel.addEventListener('change', update);
+
+  q('[name=reset]').addEventListener('click', () => {
+    show(defaultCustomization());
+    update(); // saveCustomization clears the key for the defaults
+  });
+
+  // Keys typed into the panel stay in the panel; the game's key handler on window never sees them.
+  // Esc hands the keyboard back to the game.
+  panel.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      document.activeElement?.blur();
+    }
+    e.stopPropagation();
+  });
+
+  return {
+    enable(numLevels) {
+      level.innerHTML = Array.from({ length: numLevels }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
+      for (const el of panel.querySelectorAll('[disabled]')) el.disabled = false;
+      ready = true;
+      show(loadCustomization(localStorage));
+      update();
+    },
+  };
+}

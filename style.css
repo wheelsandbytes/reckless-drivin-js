@@ -126,3 +126,120 @@ html:not([data-scale=off]) #game {
 .rd-dialog .rd-key {
   min-width: 120px;
 }
+
+/* Customization panel (src/customize.js), outside the game to its right. In the scaled view it is
+   fixed to the window's right edge and src/scale.js fits the game into the space left of it. */
+#rd-customize {
+  box-sizing: border-box;
+  display: flex;
+  width: 220px;
+  background: #ddd;
+  border-left: 1px solid #000;
+  box-shadow: inset 1px 1px 0 #fff;
+  font: 12px Geneva, Verdana, sans-serif;
+  color: #000;
+}
+
+html:not([data-scale=off]) #rd-customize {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+}
+
+html[data-scale=off] #rd-customize {
+  min-height: 480px;
+  margin-left: 8px;
+  border: 1px solid #000;
+}
+
+#rd-customize.rd-collapsed {
+  width: 24px;
+}
+
+#rd-customize.rd-collapsed .rd-panel-body {
+  display: none;
+}
+
+#rd-customize .rd-tab {
+  flex: 0 0 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid #888;
+  background: #ccc;
+  font: inherit;
+  cursor: pointer;
+}
+
+#rd-customize .rd-tab span {
+  display: inline-block;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+}
+
+#rd-customize.rd-active .rd-tab {
+  background: #fc0;
+}
+
+#rd-customize .rd-panel-body {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  overflow-y: auto;
+}
+
+#rd-customize p {
+  margin: 0 0 8px;
+}
+
+#rd-customize .rd-title {
+  font-weight: bold;
+}
+
+#rd-customize .rd-small {
+  font-size: 11px;
+}
+
+#rd-customize .rd-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0 0 6px;
+}
+
+#rd-customize select,
+#rd-customize input[type=text],
+#rd-customize button {
+  font: inherit;
+}
+
+#rd-customize input[type=text] {
+  width: 6em;
+}
+
+#rd-customize .rd-invalid {
+  outline: 2px solid #c00;
+}
+
+#rd-customize .rd-error:empty {
+  display: none;
+}
+
+#rd-customize .rd-error,
+#rd-customize .rd-warning {
+  color: #c00;
+  font-weight: bold;
+}
+
+#rd-customize fieldset {
+  margin: 0 0 8px;
+  border: 1px solid #888;
+}
+
+#rd-customize fieldset > label {
+  display: block;
+  margin: 3px 0;
+}

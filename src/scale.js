@@ -35,12 +35,22 @@ export function computeLayout(mode, winW, winH, dpr) {
   };
 }
 
+// CSS pixels at the right edge of the window kept free for the customization panel (an addition).
+let reservedRight = 0;
+let applyLayout = () => {};
+
+export function setReservedRight(px) {
+  reservedRight = px;
+  applyLayout();
+}
+
 export function initScale(game) {
   const mode = scaleMode();
   document.documentElement.dataset.scale = mode;
   if (mode === 'off') return;
   const apply = () => {
-    const l = computeLayout(mode, window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
+    const winW = Math.max(window.innerWidth - reservedRight, 1);
+    const l = computeLayout(mode, winW, window.innerHeight, window.devicePixelRatio || 1);
     Object.assign(game.style, {
       width: `${l.width}px`,
       height: `${l.height}px`,
@@ -49,6 +59,7 @@ export function initScale(game) {
     });
     game.style.setProperty('--rd-scale', l.scale);
   };
+  applyLayout = apply;
   apply();
   window.addEventListener('resize', apply);
   // devicePixelRatio changes (browser zoom, moving to another display) don't always fire resize.

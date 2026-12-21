@@ -96,7 +96,8 @@ async function DrawComplCount() {
   }
   if (fd >= kShowBestTimeDelay) {
     const laps = G.prefs.lapRecords;
-    if (laps[G.levelID] > G.gameTime) {
+    // Customization panel: no best-time records while it changes anything (e.g. Turbo always on).
+    if (laps[G.levelID] > G.gameTime && !G.customized) {
       laps[G.levelID] = G.gameTime;
       savePrefs();
       SimplePlaySound(155);
@@ -154,7 +155,9 @@ function DrawDisplays() {
   DrawRLE(0, kYSize - kPanelHeight, 148);
   DrawSprite(189, 148, kYSize - 14, veloDisplay, 1);
   DrawNum(kScoreX, kYSize - kScoreY, G.displayScore, 6);
-  DrawNum(kLiveX, kYSize - kLiveY, G.playerLives, 2);
+  // Two digits: past 99 lives (possible with the customization panel) the original showed only the
+  // last two digits; show 99 instead.
+  DrawNum(kLiveX, kYSize - kLiveY, Math.min(G.playerLives, 99), 2);
   DrawNum(kTimeX + kTimeMinuteOffs, kYSize - kTimeY, Math.floor(timeDisp) / 60, 2);
   DrawNumZeroed(kTimeX, kYSize - kTimeY, Math.floor(timeDisp) % 60, 2);
   DrawNum(kTimeX + kTimeDecimalOffs, kYSize - kTimeY, Math.floor(timeDisp * 10), 1);

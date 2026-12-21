@@ -63,6 +63,7 @@ function ResurrectPlayer() {
   const up = G.trackUp;
   let i;
   for (i = 0; i < up.num && up.track[i].y < G.playerObj.pos.y; i++);
+  G.playerAddOns |= G.forcedAddOns; // customization panel: forced add-ons survive losing a life
   G.playerObj = NewObject(G.firstObj, G.roadInfo.water ? kNormalPlayerBoatID : G.playerCarID);
   const p = G.playerObj;
   const prev = trackPoint(up, i - 1);

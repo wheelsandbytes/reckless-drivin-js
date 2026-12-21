@@ -162,6 +162,9 @@ export const G = {
   spikeFrame: 0,
   playerCarID: kNormalPlayerCarID,
   lCheat: false,
+  customized: false, // customization panel settings differ from the defaults
+  forcedAddOns: 0, // add-ons the customization panel keeps on
+  sirenVolume: 1, // customization panel: police siren volume (1 or 0.5)
   gameOn: false,
   exit: false,
 

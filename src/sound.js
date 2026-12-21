@@ -15,6 +15,8 @@ const kSqueakFactor = 0.5;
 const kNumGears = 4;
 const kHighestGear = 55.0;
 const kHighestGearTurbo = 70.0;
+// Police car siren (the otherSound of object types 156, 208 and 212).
+const kSirenSound = 131;
 const kShiftTolerance = 2.5;
 const kSoundPriorityHigher = 1 << 0;
 
@@ -144,6 +146,7 @@ export function PlaySound(pos, velo, freq, vol, id) {
   let pan = (pos.x - G.cameraObj.pos.x) * (1 / kMaxPanDist);
   if (Math.abs(pan) > 1) pan = pan > 0 ? 1 : -1;
   vol *= gVolume();
+  if (id === kSirenSound) vol *= G.sirenVolume; // customization panel (an addition)
   playOnChannel(id, vol * (1 - pan), vol * (1 + pan), pos);
 }
 

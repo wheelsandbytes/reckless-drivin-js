@@ -11,6 +11,7 @@ import { LoadPrefs } from './preferences.js';
 import { ShowPicScreen, InitInterface, Eventloop, setCursorVisible } from './interface.js';
 import { GameFrame } from './gameframe.js';
 import { initScale } from './scale.js';
+import { initCustomizePanel } from './customize.js';
 
 async function Init(canvas) {
   initScreen(canvas);
@@ -49,8 +50,10 @@ function showMessage(lines) {
 async function main() {
   const canvas = document.getElementById('screen');
   initScale(document.getElementById('game'));
+  const customizePanel = initCustomizePanel();
   try {
     await Init(canvas);
+    customizePanel.enable(G.data.packs.numLevels());
     for (;;) {
       while (!G.exit) {
         if (G.gameOn) await GameFrame();

@@ -11,6 +11,7 @@ import { InitFrameCount, CopClear } from './gameframe.js';
 import { InputMode } from './input.js';
 import { DisposeInterface, InitInterface, CheckHighScore, GameEndSequence, GetLevelNumber, setCursorVisible } from './interface.js';
 import { RanInt, RanProb } from './random.js';
+import { isCustomized, loadCustomization } from './customization.js';
 import { PI } from './trig.js';
 
 export function NumLevels() {
@@ -41,6 +42,7 @@ export async function LoadLevel() {
   }
   for (let i = 0; i < 9; i++) if (G.levelData.objGrps[i].resID) InsertObjectGroup(G.levelData.objGrps[i]);
 
+  G.playerAddOns |= G.forcedAddOns;
   G.playerObj = NewObject(G.firstObj, G.roadInfo.water ? kNormalPlayerBoatID : G.playerCarID);
   G.playerObj.pos.x = G.levelData.xStartPos;
   G.playerObj.pos.y = 500;
@@ -93,8 +95,24 @@ export async function StartGame(lcheat) {
   G.gameOn = true;
   G.endGame = false;
   G.pauseRequested = false;
+  // Customization panel (an addition): read once, here. The level is only the starting level
+  // (later levels follow as usual); vehicle and add-ons last the whole game. The testing dialog
+  // still sets the level and vehicle itself; the add-ons stay on either way.
+  const custom = loadCustomization(localStorage);
+  if (!G.data.packs.get(128).entries.has(custom.car)) custom.car = kNormalPlayerCarID;
+  G.customized = isCustomized(custom);
+  G.forcedAddOns = custom.addOns;
+  G.playerLives = custom.lives;
+  // Like the original's zero, these carry over between levels and are lost when you die.
+  G.numMines = custom.mines;
+  G.numMissiles = custom.missiles;
+  if (!lcheat) {
+    G.levelID = Math.min(custom.level, NumLevels()) - 1;
+    G.playerCarID = custom.car;
+  }
   if (lcheat) await GetLevelNumber();
-  G.lCheat = lcheat;
+  // High scores are disabled after the testing dialog, and while anything is customized.
+  G.lCheat = lcheat || G.customized;
   await FadeScreen(1);
   setCursorVisible(false);
   InputMode();

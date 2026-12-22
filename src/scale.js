@@ -1,5 +1,6 @@
 // Presentation only: scales the 640x480 canvas (and the HTML dialogs on top of it) to fit the
-// window. The game still renders into the same 640x480 framebuffer; only the CSS size changes.
+// window. Only the CSS size changes; the resolution the world is drawn at follows it when
+// high-resolution graphics are on (hiResFactor).
 //
 // Modes, chosen with the `scale` query parameter:
 //   fit      (default) largest size that fits the window, any factor, letterboxed
@@ -7,7 +8,8 @@
 //            the window is smaller than 640x480 device pixels)
 //   off      the original fixed 640x480 CSS pixel view
 
-import { kXSize, kYSize } from './state.js';
+import { G, kXSize, kYSize } from './state.js';
+import { kMaxHiRes } from './screen.js';
 
 export function scaleMode() {
   const m = new URLSearchParams(location.search).get('scale');
@@ -39,6 +41,19 @@ export function computeLayout(mode, winW, winH, dpr) {
 let reservedRight = 0;
 let applyLayout = () => {};
 
+// Device pixels per 640x480 game pixel, as last laid out.
+let deviceScale = 1;
+
+function setDeviceScale(s) {
+  deviceScale = s;
+  document.documentElement.style.setProperty('--rd-hires-rendering', hiResFor(s) >= s ? 'auto' : 'pixelated');
+}
+
+// How many times 640x480 to draw the world at: 2 on any screen or window with more device pixels
+// than game pixels, otherwise 1.
+export const hiResFor = (scale) => Math.min(Math.max(Math.ceil(scale - 0.001), 1), kMaxHiRes);
+export const hiResFactor = () => (G.hiRes ? hiResFor(deviceScale) : 1);
+
 export function setReservedRight(px) {
   reservedRight = px;
   applyLayout();
@@ -47,8 +62,11 @@ export function setReservedRight(px) {
 export function initScale(game) {
   const mode = scaleMode();
   document.documentElement.dataset.scale = mode;
-  if (mode === 'off') return;
   const apply = () => {
+    if (mode === 'off') {
+      setDeviceScale(window.devicePixelRatio || 1);
+      return;
+    }
     const winW = Math.max(window.innerWidth - reservedRight, 1);
     const l = computeLayout(mode, winW, window.innerHeight, window.devicePixelRatio || 1);
     Object.assign(game.style, {
@@ -58,6 +76,7 @@ export function initScale(game) {
       top: `${l.top}px`,
     });
     game.style.setProperty('--rd-scale', l.scale);
+    setDeviceScale(l.scale * (window.devicePixelRatio || 1));
   };
   applyLayout = apply;
   apply();

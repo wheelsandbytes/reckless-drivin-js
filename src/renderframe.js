@@ -2,7 +2,8 @@
 // HUD panel and the level-complete tally.
 
 import { G, kXSize, kYSize, kCalcFPS, kFrameDuration, kScale, kNumLayers, kInvLines, kObjectFloating } from './state.js';
-import { screen, Blit2Screen } from './screen.js';
+import { screen, hiRes, kClearPixel, setDrawTarget, setHiResSize, overlayOnHiRes, Blit2Screen } from './screen.js';
+import { hiResFactor } from './scale.js';
 import { DrawRoadZoomed16 } from './roaddraw.js';
 import { DrawSprite, DrawSpriteTranslucent, toInt } from './sprites.js';
 import { DrawRLE, DrawRLEYClip } from './rle.js';
@@ -183,7 +184,7 @@ async function DrawPanel() {
 }
 
 function drawTextureBlock(buf, x, y, size, zoom, u, v, texture, texOff) {
-  let dst = y * kXSize + x;
+  let dst = y * screen.width + x;
   for (let line = 0; line < size; line++) {
     const row = texOff + ((v >> 9) & 0x3f80);
     for (let pix = 0; pix < size; pix++) {
@@ -191,7 +192,7 @@ function drawTextureBlock(buf, x, y, size, zoom, u, v, texture, texOff) {
       buf[dst++] = texture[row + ((u >> 16) & 0x7f)];
     }
     v = (v + zoom) | 0;
-    dst += kXSize - size;
+    dst += screen.width - size;
   }
 }
 
@@ -206,9 +207,9 @@ function drawTextureBlockClipped(buf, x, y, size, zoom, u, v, texture, texOff) {
     ySize += y;
     y = 0;
   }
-  if (x + size > kXSize) xSize += kXSize - x - size;
-  if (y + size > kYSize) ySize += kYSize - y - size;
-  let dst = y * kXSize + x;
+  if (x + size > screen.width) xSize += screen.width - x - size;
+  if (y + size > screen.height) ySize += screen.height - y - size;
+  let dst = y * screen.width + x;
   for (let line = 0; line < ySize; line++) {
     const row = texOff + ((v >> 9) & 0x3f80);
     for (let pix = 0; pix < xSize; pix++) {
@@ -216,7 +217,7 @@ function drawTextureBlockClipped(buf, x, y, size, zoom, u, v, texture, texOff) {
       buf[dst++] = texture[row + ((u >> 16) & 0x7f)];
     }
     v = (v + zoom) | 0;
-    dst += kXSize - xSize;
+    dst += screen.width - xSize;
   }
 }
 
@@ -224,7 +225,7 @@ function drawTextureBlockClipped(buf, x, y, size, zoom, u, v, texture, texOff) {
 function drawSegment(buf, seg, xDrawStart, yDrawStart, invZoom, size, fixZoom, texture, texOff) {
   let x2 = (seg.p2.x - xDrawStart) * invZoom - ((size / 2) | 0);
   let x1 = (seg.p1.x - xDrawStart) * invZoom - ((size / 2) | 0);
-  if (!((x1 > -size || x2 > -size) && (x1 < kXSize || x2 < kXSize))) return;
+  if (!((x1 > -size || x2 > -size) && (x1 < screen.width || x2 < screen.width))) return;
   const y1 = (yDrawStart - seg.p1.y) * invZoom - ((size / 2) | 0);
   const y2 = (yDrawStart - seg.p2.y) * invZoom - ((size / 2) | 0);
   const v1 = toInt(seg.p1.y) << 16;
@@ -244,7 +245,7 @@ function drawSegment(buf, seg, xDrawStart, yDrawStart, invZoom, size, fixZoom, t
       let blockU = u;
       let blockX = x >> 16;
       for (let i = 0; i < numBlocks; i++) {
-        if (blockX >= 0 && blockX < kXSize - size && y >= 0 && y < kYSize - size) drawTextureBlock(buf, blockX, y, size, fixZoom, blockU, v, texture, texOff);
+        if (blockX >= 0 && blockX < screen.width - size && y >= 0 && y < screen.height - size) drawTextureBlock(buf, blockX, y, size, fixZoom, blockU, v, texture, texOff);
         else drawTextureBlockClipped(buf, blockX, y, size, fixZoom, blockU, v, texture, texOff);
         blockU = (blockU + fixZoom) | 0;
         blockX++;
@@ -256,11 +257,11 @@ function drawSegment(buf, seg, xDrawStart, yDrawStart, invZoom, size, fixZoom, t
   } else {
     const yi = Math.trunc(y1);
     if (x2 < 0) x2 = 0;
-    if (x1 > kXSize - size) x1 = kXSize - size;
+    if (x1 > screen.width - size) x1 = screen.width - size;
     if (x1 < x2) {
       let u = u1;
       if (x1 < 0) x1 = 0;
-      if (x2 > kXSize - size) x2 = kXSize - size;
+      if (x2 > screen.width - size) x2 = screen.width - size;
       for (let x = Math.trunc(x1); x < x2; x++) {
         u = (u + fixZoom) | 0;
         drawTextureBlockClipped(buf, x, yi, size, fixZoom, u, v1, texture, texOff);
@@ -268,7 +269,7 @@ function drawSegment(buf, seg, xDrawStart, yDrawStart, invZoom, size, fixZoom, t
     } else {
       let u = u2;
       if (x2 < 0) x2 = 0;
-      if (x1 > kXSize - size) x1 = kXSize - size;
+      if (x1 > screen.width - size) x1 = screen.width - size;
       for (let x = Math.trunc(x2); x < x1; x++) {
         u = (u + fixZoom) | 0;
         drawTextureBlockClipped(buf, x, yi, size, fixZoom, u, v1, texture, texOff);
@@ -282,7 +283,7 @@ function DrawTracksZoomed16(xDrawStart, yDrawStart, zoom) {
   const invZoom = 1 / zoom;
   const fixZoom = toInt(zoom * 65536.0);
   const size = toInt(kTrackSize * invZoom);
-  const y1Clip = toInt(yDrawStart - (kYSize - (G.finishDelay ? 0 : kInvLines)) * zoom);
+  const y1Clip = toInt(yDrawStart - (screen.height - (G.finishDelay ? 0 : kInvLines)) * zoom);
   const textures = G.data.texture(G.roadInfo.tracks);
   for (let i = 0; i < G.trackCount; i++) {
     const t = G.tracks[i];
@@ -299,7 +300,7 @@ function DrawMarksZoomed16(xDrawStart, yDrawStart, zoom) {
   const invZoom = 1 / zoom;
   const fixZoom = toInt(zoom * 65536.0);
   const size = toInt(4.2 * invZoom);
-  const y1Clip = toInt(yDrawStart - (kYSize - (G.finishDelay ? 0 : kInvLines)) * zoom);
+  const y1Clip = toInt(yDrawStart - (screen.height - (G.finishDelay ? 0 : kInvLines)) * zoom);
   const texture = G.data.texture(G.roadInfo.marks);
   const marks = G.marks;
   let l = 0;
@@ -322,13 +323,13 @@ function DrawSpriteLayerZoomed(xDrawStart, yDrawStart, zoom, tide, layer, blur) 
     if (o.layer !== layer || !o.frame || o.jumpHeight) continue;
     const x = (o.pos.x - xDrawStart) * invZoom;
     const y = (yDrawStart - o.pos.y) * invZoom;
-    if (y > -maxDrawOffs && y < kYSize + maxDrawOffs) {
+    if (y > -maxDrawOffs && y < screen.height + maxDrawOffs) {
       const objTide = G.roadInfo.water && o.type.flags2 & kObjectFloating ? 1 + tide * 0.5 + tide * VEC2D_Value(o.velo) * 0.04 : 1;
       DrawSprite(o.frame, x, y, o.dir, objTide * invZoom);
       if (blur) {
         const velDiff = VEC2D_Difference(G.cameraObj.velo, o.velo);
         if (velDiff.x * velDiff.x + velDiff.y * velDiff.y > 35 * 35) {
-          const fuzzPos = VEC2D_Scale(velDiff, kFrameDuration * kScale * 0.2);
+          const fuzzPos = VEC2D_Scale(velDiff, kFrameDuration * kScale * 0.2 * (screen.width / kXSize));
           DrawSpriteTranslucent(o.frame, x + fuzzPos.x, y + fuzzPos.y, o.dir - o.rotVelo * kFrameDuration, objTide * invZoom);
         }
       }
@@ -338,13 +339,14 @@ function DrawSpriteLayerZoomed(xDrawStart, yDrawStart, zoom, tide, layer, blur) 
 
 function DrawSpritesZoomed(xDrawStart, yDrawStart, zoom) {
   const invZoom = 1 / zoom;
+  const margin = 256 * (screen.width / kXSize);
   const tide = 0.05 * sin(G.gameTime * 2.6);
   for (let layer = 0; layer < kNumLayers; layer++) DrawSpriteLayerZoomed(xDrawStart, yDrawStart, zoom, tide, layer, G.prefs.motionBlur);
   for (let o = G.firstVisObj; o !== G.lastVisObj; o = o.next) {
     if (o.frame && o.jumpHeight) {
       const x = (o.pos.x - xDrawStart) * invZoom;
       const y = (yDrawStart - o.pos.y) * invZoom;
-      if (y > -256 && y < kYSize + 256) DrawSprite(o.frame, x, y, o.dir, (o.jumpHeight * 0.18 + 1) * invZoom);
+      if (y > -margin && y < screen.height + margin) DrawSprite(o.frame, x, y, o.dir, (o.jumpHeight * 0.18 + 1) * invZoom);
     }
   }
 }
@@ -356,16 +358,26 @@ export async function RenderFrame() {
   let yDrawStart = cam.pos.y + kYSize * kYCameraScreenPos * zoom;
   const preSpecBlit = G.screenBlitSpecial;
   if (G.finishDelay) yDrawStart = G.levelData.levelEnd + kYSize * kYCameraScreenPos * zoom;
-  screen.base = screen.back;
-  DrawRoadZoomed16(xDrawStart, yDrawStart, zoom);
-  DrawMarksZoomed16(xDrawStart, yDrawStart, zoom);
-  DrawTracksZoomed16(xDrawStart, yDrawStart, zoom);
-  DrawParticleFXZoomed(xDrawStart, yDrawStart, zoom, 0);
-  DrawSpritesZoomed(xDrawStart, yDrawStart, zoom);
-  DrawParticleFXZoomed(xDrawStart, yDrawStart, zoom, 1);
+  // High-resolution graphics: the world at k times 640x480, then the text and panel (640x480
+  // graphics) on a layer of their own, enlarged on top. k = 1 is the original.
+  const k = hiResFactor();
+  if (k > 1) setHiResSize(k);
+  setDrawTarget(k > 1 ? hiRes.back : screen.back, k);
+  const pixelZoom = zoom / k;
+  DrawRoadZoomed16(xDrawStart, yDrawStart, pixelZoom);
+  DrawMarksZoomed16(xDrawStart, yDrawStart, pixelZoom);
+  DrawTracksZoomed16(xDrawStart, yDrawStart, pixelZoom);
+  DrawParticleFXZoomed(xDrawStart, yDrawStart, pixelZoom, 0);
+  DrawSpritesZoomed(xDrawStart, yDrawStart, pixelZoom);
+  DrawParticleFXZoomed(xDrawStart, yDrawStart, pixelZoom, 1);
+  setDrawTarget(screen.back);
+  if (k > 1) screen.back.fill(kClearPixel);
   DrawTextFXZoomed(xDrawStart, yDrawStart, zoom);
   if (await DrawPanel()) {
     if (preSpecBlit !== G.screenBlitSpecial) await RenderFrame();
-    else await Blit2Screen(PauseFrameCount, ResumeFrameCount);
+    else {
+      if (k > 1) overlayOnHiRes();
+      await Blit2Screen(PauseFrameCount, ResumeFrameCount, k > 1);
+    }
   }
 }

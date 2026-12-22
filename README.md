@@ -69,6 +69,7 @@ node test/levels.mjs     # browser: load and drive every level
 node test/flow.mjs       # browser: pause, finish a level, game over, high score entry
 node test/credits.mjs    # browser: finish level 10, end credits, weapons
 node test/customize.mjs  # browser: customization panel, layout, applied settings, high scores off, reset
+node test/hires.mjs      # browser: high-resolution graphics, identical gameplay with them on and off
 ```
 
 The browser tests use Playwright with the locally installed Google Chrome (`channel: 'chrome'`).
@@ -90,8 +91,7 @@ version.
 
 - **Scaling.** The 640×480 screen is scaled to fit the window, letterboxed to keep 4:3, with
   nearest-neighbor (pixelated) scaling. The dialogs scale with it, and mouse clicks map back to game
-  pixels. It follows window resizes and devicePixelRatio changes. Only the presentation changes: the
-  game still renders into the same 640×480 framebuffer. Add `?scale=integer` to use whole multiples
+  pixels. It follows window resizes and devicePixelRatio changes. Add `?scale=integer` to use whole multiples
   of 640×480 in device pixels only, or `?scale=off` for the original fixed 640×480 view.
 - **Customization panel.** A side panel to the right of the game (the scaled game fits into the
   space left of it; its Customize tab collapses and reopens it, and narrow windows start collapsed)
@@ -106,6 +106,14 @@ version.
   preferences and high scores. While the level, vehicle, lives, mines, missiles or add-ons differ
   from the defaults, high scores and best lap times are disabled (the quieter sirens don't count).
   To turn it off, press **Reset to defaults** in the panel.
+- **High-resolution graphics.** During play, the road, cars and effects are drawn at 1280×960 from
+  the original artwork, which has more detail than 640×480 shows when the camera zooms out. The
+  dashboard, text and menus are 640×480 graphics and are only enlarged. Gameplay is identical and
+  high scores stay on. It needs a view larger than 640×480 device pixels. To turn it off, uncheck
+  **High resolution** in the customization panel; the game then draws the original 640×480 frames.
+- **Smoother frame pacing** (`src/pacing.js`). On 60 Hz displays (and 120, 180 and 240 Hz) the
+  game's clock is nudged, by at most 0.5%, to stay in step with the display. Without this the two
+  drift, and for stretches some frames show twice while others are skipped. Always on.
 
 ## Differences from the original
 

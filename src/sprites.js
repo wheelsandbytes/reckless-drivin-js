@@ -1,7 +1,7 @@
 // Rotated/scaled sprite rasterizer and sprite damage distortion (sprites.c, 16-bit path).
 
-import { G, kXSize, kYSize } from './state.js';
-import { screen, BlendRGB16, ShadeRGB16, kLightValues } from './screen.js';
+import { G, kYSize } from './state.js';
+import { screen, kMaxHiRes, BlendRGB16, ShadeRGB16, kLightValues } from './screen.js';
 import { sin, cos } from './trig.js';
 import { RanFl } from './random.js';
 
@@ -18,7 +18,7 @@ export function toInt(v) {
   return v | 0;
 }
 
-const kMaxScreenY = 641;
+const kMaxScreenY = kYSize * kMaxHiRes + 1;
 const slopeX1 = new Int32Array(kMaxScreenY);
 const slopeX2 = new Int32Array(kMaxScreenY);
 const slopeU = new Int32Array(kMaxScreenY);
@@ -30,7 +30,7 @@ function slopeInitUVLine(v1, v2, dudx, dvdx) {
   const dxdy = toInt(((v2.x - x1) * 65536.0) / (y2 - y1));
   const dudy = toInt(((v2.u - u1) << 8) / (y2 - y1));
   const dvdy = toInt(((v2.v - w1) << 8) / (y2 - y1));
-  if (y1 >= kYSize) return;
+  if (y1 >= screen.height) return;
   if (y2 < 0) return;
   if (y1 < 0) {
     x1 += (-y1 * dxdy) / 65536.0;
@@ -38,7 +38,7 @@ function slopeInitUVLine(v1, v2, dudx, dvdx) {
     w1 = toInt(w1 + (-y1 * dvdy) / 256.0);
     y1 = 0;
   }
-  if (y2 >= kYSize) y2 = kYSize;
+  if (y2 >= screen.height) y2 = screen.height;
   const firsty = Math.ceil(y1);
   const lasty = Math.floor(y2);
   if (!(firsty >= 0 && firsty < kMaxScreenY)) return;
@@ -59,13 +59,13 @@ function slopeInitLine(v1, v2) {
   let { x: x1, y: y1 } = v1;
   let y2 = v2.y;
   const dxdy = toInt(((v2.x - x1) * 65536.0) / (y2 - y1));
-  if (y1 >= kYSize) return;
+  if (y1 >= screen.height) return;
   if (y2 < 0) return;
   if (y1 < 0) {
     x1 += (-y1 * dxdy) / 65535.0;
     y1 = 0;
   }
-  if (y2 >= kYSize) y2 = kYSize;
+  if (y2 >= screen.height) y2 = screen.height;
   const firsty = Math.ceil(y1);
   const lasty = Math.floor(y2);
   if (!(firsty >= 0 && firsty < kMaxScreenY)) return;
@@ -92,20 +92,21 @@ function slopeInit(cx, cy, dirCos, dirSin, sprite, dudx, dvdx) {
     }
   }
   if (hi < 0) return null;
-  if (vt[(hi + 1) & 3].x < 0 || vt[(hi - 1) & 3].x >= kXSize) return null;
+  if (vt[(hi + 1) & 3].x < 0 || vt[(hi - 1) & 3].x >= screen.width) return null;
   slopeInitUVLine(vt[hi], vt[(hi - 1) & 3], dudx, dvdx);
   slopeInitUVLine(vt[(hi - 1) & 3], vt[(hi - 2) & 3], dudx, dvdx);
   slopeInitLine(vt[hi], vt[(hi + 1) & 3]);
   slopeInitLine(vt[(hi + 1) & 3], vt[(hi + 2) & 3]);
   const bottom = vt[(hi + 2) & 3].y;
-  const y2 = Math.ceil((bottom > kYSize ? kYSize : bottom) - 1);
+  const y2 = Math.ceil((bottom > screen.height ? screen.height : bottom) - 1);
   const y1 = hiY < 0 ? 0 : Math.ceil(hiY);
-  const clip = vt[(hi - 1) & 3].x < 0 || vt[(hi + 1) & 3].x >= kXSize;
+  const clip = vt[(hi - 1) & 3].x < 0 || vt[(hi + 1) & 3].x >= screen.width;
   return { y1, y2, clip };
 }
 
 function drawSpriteRotated(sprite, dudx, dvdx, y, y2, clip, translucent) {
   const buf = screen.base;
+  const { width } = screen;
   const data = sprite.data;
   const vMask = (sprite.ySize - 1) << 8;
   const vShift = 8 - sprite.log2xSize;
@@ -116,16 +117,16 @@ function drawSpriteRotated(sprite, dudx, dvdx, y, y2, clip, translucent) {
     let u = slopeU[y];
     let v = slopeV[y];
     if (clip) {
-      if (x >= kXSize) continue;
+      if (x >= width) continue;
       if (endX < 0) continue;
       if (x < 0) {
         u -= dudx * x;
         v -= dvdx * x;
         x = 0;
       }
-      if (endX >= kXSize) endX = kXSize - 1;
+      if (endX >= width) endX = width - 1;
     }
-    const row = y * kXSize;
+    const row = y * width;
     let dst = row + x;
     const endDst = row + endX;
     if (translucent) {

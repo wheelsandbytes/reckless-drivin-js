@@ -2,7 +2,7 @@
 // Each entry is an 8-byte Rect followed by 4-byte tokens: byte 0 = opcode, low 24 bits = count.
 
 import { G, kXSize, kYSize } from './state.js';
-import { screen } from './screen.js';
+import { screen, kClearPixel } from './screen.js';
 
 export const kEndShapeToken = 0;
 export const kLineStartToken = 1;
@@ -46,14 +46,21 @@ function rleTokens(id) {
   return t;
 }
 
-// Copies a pixel run. Like the original, an odd trailing pixel only gets its high byte copied.
+// Writes an odd trailing pixel of a run. Like the original, only its high byte is copied; on the
+// empty text and panel layer (high-resolution graphics) there is nothing to keep below it.
+export function copyOddPixel(buf, dst, pixel) {
+  const under = buf[dst];
+  buf[dst] = under === kClearPixel ? pixel : (pixel & 0xff00) | (under & 0x00ff);
+}
+
+// Copies a pixel run.
 function copyRun(buf, dst, pixels, n) {
   let i = 0;
   for (; n - 2 >= i; i += 2) {
     buf[dst + i] = pixels[i];
     buf[dst + i + 1] = pixels[i + 1];
   }
-  if (n - 1 >= i) buf[dst + i] = (pixels[i] & 0xff00) | (buf[dst + i] & 0x00ff);
+  if (n - 1 >= i) copyOddPixel(buf, dst + i, pixels[i]);
 }
 
 function drawRLEInternal(h, v, id, yclip) {

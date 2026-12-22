@@ -1,6 +1,6 @@
 // Pixel particle bursts for dust and sparks (particlefx.c, 16-bit path).
 
-import { G, kXSize, kYSize, kFrameDuration } from './state.js';
+import { G, kXSize, kFrameDuration } from './state.js';
 import { screen } from './screen.js';
 import { RanFl } from './random.js';
 
@@ -44,11 +44,13 @@ export function NewParticleFX(pos, velo, num, color, layer, spread) {
 
 export function DrawParticleFXZoomed(xDrawStart, yDrawStart, zoom, layer) {
   const buf = screen.base;
+  const { width, height } = screen;
   const invZoom = 1 / zoom;
+  const size = width / kXSize; // a particle is one 640x480 pixel
   for (const fx of particleFX) {
     if (!fx.active || fx.layer !== layer) continue;
     const dt = (G.frameCount - fx.fxStartFrame) * kFrameDuration;
-    let numDrawParticles = Math.trunc(fx.numParticles * invZoom * invZoom);
+    let numDrawParticles = Math.trunc((fx.numParticles * invZoom * invZoom) / (size * size));
     if (numDrawParticles > 4 * kMaxParticles) numDrawParticles = 4 * kMaxParticles;
     if (dt < kParticleDuration) {
       const epdt = -Math.pow(E, -dt);
@@ -57,7 +59,11 @@ export function DrawParticleFXZoomed(xDrawStart, yDrawStart, zoom, layer) {
         const py = fx.pos.y + fx.py[i] * epdt + fx.py[i];
         const x = Math.trunc((px - xDrawStart) * invZoom);
         const y = Math.trunc((yDrawStart - py) * invZoom);
-        if (x > 0 && y > 0 && x < kXSize && y < kYSize) buf[y * kXSize + x] = fx.color16;
+        if (x > 0 && y > 0 && x < width && y < height) {
+          const right = Math.min(x + size, width);
+          const bottom = Math.min(y + size, height);
+          for (let py2 = y; py2 < bottom; py2++) for (let px2 = x; px2 < right; px2++) buf[py2 * width + px2] = fx.color16;
+        }
       }
     } else {
       fx.active = false;

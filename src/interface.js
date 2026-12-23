@@ -634,6 +634,7 @@ export function Preferences() {
         p.padButtons = [...controls.padButtons];
         p.padAnalog = controls.padAnalog;
         savePrefs();
+        window.dispatchEvent(new Event('rd-prefs')); // the customization panel shows the pad buttons
         InitChannels();
         updateKeyBindings();
       }

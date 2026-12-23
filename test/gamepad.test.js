@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  readPads, padElement, padAmount, padSteering, steerToward, defaultPadButtons, padButtonName,
+  readPads, padElement, padAmount, padSteering, steerToward, defaultPadButtons, padButtonName, padGuide,
 } from '../src/gamepad.js';
 import { kForward, kBackward, kLeft, kRight, kKickdown, kBrake, kFire, kMissile, kAbort, kPause, kFrameDuration } from '../src/state.js';
 
@@ -139,4 +139,20 @@ test('tells which pads are connected and which are in use', () => {
   const s = readPads([fakePad(), null, fakePad({ index: 2, pressed: { 7: 1 } }), fakePad({ index: 3, axes: [0.9, 0, 0, 0] })]);
   assert.deepEqual(s.indexes, [0, 2, 3]);
   assert.deepEqual(s.active, [2, 3]);
+});
+
+test('the controls guide lists the assigned buttons', () => {
+  const guide = (b) => Object.fromEntries(padGuide(b));
+  const d = guide(defaultPadButtons());
+  assert.equal(d.Steer, 'Left Stick, D-pad');
+  assert.equal(d.Accelerate, 'RT / R2');
+  assert.equal(d.Pause, 'Start / Options');
+  const b = defaultPadButtons();
+  b[kFire] = 5;
+  b[kMissile] = -1;
+  b[kLeft] = 4;
+  const c = guide(b);
+  assert.equal(c.Mine, 'RB / R1');
+  assert.equal(c.Missile, 'None');
+  assert.equal(c.Steer, 'Left Stick, D-pad, LB / L1 and D-pad Right');
 });

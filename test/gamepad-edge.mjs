@@ -123,6 +123,20 @@ const scenarios = {
     await t.press(1);
     ok((await t.dialogs()) === 1, 'the next B cancels');
   },
+  'the panel guide follows Configure Controls, also after a reload': async (t, ok) => {
+    const mine = () => t.page.locator('[data-role=padGuide] dt:text-is("Mine") + dd').textContent();
+    ok((await mine()) === 'X / Square', 'default');
+    await t.controls();
+    await t.page.locator('.rd-pad[data-el="6"]').click();
+    await t.press(5);
+    await t.page.locator('.rd-dialog [name=ok]').last().click();
+    ok((await mine()) === 'X / Square', 'unchanged until Preferences is confirmed');
+    await t.page.locator('.rd-dialog [name=ok]').click();
+    ok((await mine()) === 'RB / R1', 'changed');
+    await t.page.reload();
+    await t.page.waitForFunction(() => document.querySelector('[data-role=padGuide] dd'), null, { timeout: 15000 });
+    ok((await mine()) === 'RB / R1', 'after a reload');
+  },
   'a new pad can be assigned with its first press': async (t, ok) => {
     await t.set({ connected: false });
     await t.controls();

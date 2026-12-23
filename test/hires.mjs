@@ -6,7 +6,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
-import { launch } from './smoke.mjs';
+import { launch, hidePads } from './smoke.mjs';
 
 const out = new URL('./out/', import.meta.url).pathname;
 await mkdir(out, { recursive: true });
@@ -54,6 +54,7 @@ function lockstep({ frames, hiRes }) {
 async function replay(url, hiRes, frames = 900) {
   const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   p.on('pageerror', (e) => errors.push(String(e)));
+  await p.addInitScript(hidePads);
   await p.addInitScript(lockstep, { frames, hiRes });
   await p.goto(url);
   await atMenu(p);

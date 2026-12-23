@@ -53,6 +53,24 @@ const alternates = {
   [kRight]: [kPadDpadRight],
 };
 
+// The controls guide in the customization panel: [action, buttons] rows for the assigned buttons.
+export function padGuide(padButtons) {
+  const name = (element) => padButtonName(padButtons[element] ?? -1);
+  const dpadSteers = [kLeft, kRight].every((e) => (padButtons[e] ?? -1) < 0 || alternates[e].includes(padButtons[e]));
+  return [
+    ['Start game', 'A / Cross'],
+    ['Steer', dpadSteers ? 'Left Stick, D-pad' : `Left Stick, D-pad, ${name(kLeft)} and ${name(kRight)}`],
+    ['Accelerate', name(kForward)],
+    ['Brake, reverse', name(kBackward)],
+    ['Kickdown', name(kKickdown)],
+    ['Handbrake', name(kBrake)],
+    ['Mine', name(kFire)],
+    ['Missile', name(kMissile)],
+    ['Pause', name(kPause)],
+    ['Abort', name(kAbort)],
+  ];
+}
+
 const kButtonThreshold = 0.1; // analog buttons (triggers) count as pressed above this
 const kStickDeadZone = 0.2; // analog steering ignores the stick inside this
 const kStickDigital = 0.5; // without analog steering, the stick presses Left/Right past this

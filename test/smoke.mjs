@@ -28,10 +28,17 @@ export function startServer() {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
+// Runs in the page before the game: a real gamepad connected to this computer must not play along.
+// test/gamepad*.mjs use fake ones instead.
+export const hidePads = () => {
+  navigator.getGamepads = () => [];
+};
+
 export async function launch(headed) {
   const server = await startServer();
   const browser = await chromium.launch({ channel: 'chrome', headless: !headed, args: ['--autoplay-policy=no-user-gesture-required'] });
   const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  await page.addInitScript(hidePads);
   const errors = [];
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text());

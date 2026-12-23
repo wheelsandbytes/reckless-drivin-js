@@ -134,9 +134,11 @@ version.
   alongside the keyboard, read once per simulation tick. The left stick steers and the triggers
   set the throttle and brake in proportion, using the keyboard’s own steering and throttle ramps;
   turn **Analog steering and throttle** off in Configure Controls to make them digital. Pad buttons
-  are assigned in Configure Controls, which also gets Pause and Abort rows for the pad. On
+  are assigned in Configure Controls, which also gets Pause and Abort rows for the pad;
+  the customization panel lists the buttons currently assigned. On
   controllers without the standard mapping, such as some joysticks and wheels, only assigned buttons
   work. The game pauses if the pad in use disconnects. Without a pad connected nothing changes.
+  Tested in Chrome; pads don't work in Safari yet.
 
 ## Differences from the original
 

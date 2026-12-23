@@ -39,7 +39,23 @@ All ten levels are unlocked using the free registration Jonas published
 | Pause (click to resume) | P | |
 | Abort game | Esc | |
 
-Keys can be remapped from **Prefs → Configure Controls…**. The arrow keys and Z/X keep working as
+Gamepads use the standard mapping (Xbox names first, PlayStation in parentheses):
+
+| Action | Gamepad | Also |
+|---|---|---|
+| Accelerate / brake & reverse | RT (R2) / LT (L2) | D-pad up / down |
+| Steer left / right | Left stick | D-pad left / right |
+| Kickdown (boost) | A (Cross) | |
+| Handbrake | B (Circle) | |
+| Drop mine | X (Square) | |
+| Fire missile | Y (Triangle) | |
+| Pause | Start (Options) | A or Start resumes |
+| Abort game | Back (Share) | |
+
+On the menu, A or Start starts a game; in dialogs A or Start presses the default button and B
+cancels. Safari and Chrome only report a pad after one of its buttons is pressed on the page.
+
+Keys and pad buttons can be remapped from **Prefs → Configure Controls…**. The arrow keys and Z/X keep working as
 alternates. Option-clicking **Start** (or Option+S) opens the original level-select testing dialog;
 high scores are disabled when you use it.
 
@@ -70,15 +86,15 @@ node test/flow.mjs       # browser: pause, finish a level, game over, high score
 node test/credits.mjs    # browser: finish level 10, end credits, weapons
 node test/customize.mjs  # browser: customization panel, layout, applied settings, high scores off, reset
 node test/hires.mjs      # browser: high-resolution graphics, identical gameplay with them on and off
+node test/gamepad.mjs    # browser: a fake gamepad in menus, driving, pause and Configure Controls
+node test/gamepad-edge.mjs  # browser: pads coming and going, two pads, non-standard pads, held buttons
 ```
 
 The browser tests use Playwright with the locally installed Google Chrome (`channel: 'chrome'`).
 
 ## To do
 
-- [ ] **Gamepad support:** map the Gamepad API onto the game controls (the original had USB gamepad
-  support on OS X). Include analog steering and throttle if it plays well, and add button
-  assignments to Configure Controls.
+Nothing right now.
 
 ## Additions
 
@@ -114,6 +130,15 @@ version.
 - **Smoother frame pacing** (`src/pacing.js`). On 60 Hz displays (and 120, 180 and 240 Hz) the
   game's clock is nudged, by at most 0.5%, to stay in step with the display. Without this the two
   drift, and for stretches some frames show twice while others are skipped. Always on.
+- **Gamepad support** (`src/gamepad.js`). Any pad with the standard Gamepad API mapping works
+  alongside the keyboard, read once per simulation tick. The left stick steers and the triggers
+  set the throttle and brake in proportion, using the keyboard’s own steering and throttle ramps;
+  turn **Analog steering and throttle** off in Configure Controls to make them digital. Pad buttons
+  are assigned in Configure Controls, which also gets Pause and Abort rows for the pad;
+  the customization panel lists the buttons currently assigned. On
+  controllers without the standard mapping, such as some joysticks and wheels, only assigned buttons
+  work. The game pauses if the pad in use disconnects. Without a pad connected nothing changes.
+  Tested in Chrome; pads don't work in Safari yet.
 
 ## Differences from the original
 

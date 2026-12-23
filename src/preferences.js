@@ -2,6 +2,7 @@
 // game's 'Pref' 130 resource (the profile the original picked for fast machines).
 
 import { G, kNumElements } from './state.js';
+import { defaultPadButtons } from './gamepad.js';
 
 const kStorageKey = 'recklessDrivin.prefs';
 const kPrefsVersion = 4;
@@ -44,6 +45,9 @@ export function LoadPrefs(resources) {
     prefs = null;
   }
   if (!prefs || prefs.version !== kPrefsVersion) prefs = structuredClone(defaults);
+  // Gamepad settings (an addition) are filled in for prefs saved before they existed.
+  if (!Array.isArray(prefs.padButtons) || prefs.padButtons.length !== kNumElements) prefs.padButtons = defaultPadButtons();
+  if (prefs.padAnalog === undefined) prefs.padAnalog = 1;
   G.prefs = prefs;
 }
 

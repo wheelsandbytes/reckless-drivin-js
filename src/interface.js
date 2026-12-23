@@ -1,12 +1,15 @@
 // Menus and full-screen pictures (interface.c, high.c, pause.c, gameendseq.c, preferences dialog).
 // Mac dialogs are recreated as HTML overlays.
 
-import { G, kXSize, kYSize } from './state.js';
+import { G, kXSize, kYSize, kAbort, kPause, kNumElements } from './state.js';
 import { screen, FadeScreen, ScreenClear, present, drawPictureToFront, nextFrame, delay, GetMSTime } from './screen.js';
 import { decompressResource } from './lzrw.js';
 import { decodePict } from './quickdraw.js';
 import { SimplePlaySound, BeQuiet, StartCarChannels, InitChannels } from './sound.js';
-import { waitEvent, FlushEvents, anyKeyDown, mouse, InputMode, codeToMacKey, updateKeyBindings } from './input.js';
+import {
+  waitEvent, FlushEvents, anyKeyDown, mouse, InputMode, codeToMacKey, updateKeyBindings, setPadCapture, padStatus, padButtonHeld,
+} from './input.js';
+import { padButtonName, defaultPadButtons, kPadA, kPadStart } from './gamepad.js';
 import { savePrefs, defaultKeyCodes, kNumHighScoreEntrys } from './preferences.js';
 import { StartGame, NumLevels } from './gameinitexit.js';
 import { PauseFrameCount, ResumeFrameCount } from './gameframe.js';
@@ -225,6 +228,10 @@ export async function Eventloop() {
     case 'keydown':
       await HandleCommand(await KeyClick(ev), ev.altKey);
       break;
+    case 'padbutton':
+      // Gamepad (an addition): A or Start starts a game, like Return.
+      if (ev.button === kPadA || ev.button === kPadStart) await HandleCommand(await KeyClick({ key: 'Enter', code: 'Enter' }), false);
+      break;
     case 'mousemove':
       UpdateButtonLocation(ev.x, ev.y);
       break;
@@ -298,11 +305,18 @@ export async function PauseGame() {
   BeQuiet();
   await ShowPicScreen(1006);
   setCursorVisible(true);
+  const shown = performance.now();
+  let padButton = -1;
   for (;;) {
     const ev = await waitEvent(1000);
     if (ev && ev.type === 'mousedown') break;
+    // Gamepad (an addition): A, Start or the pause button resumes. Ignore the press that paused.
+    if (ev && ev.type === 'padbutton' && ev.time >= shown && [kPadA, kPadStart, G.prefs.padButtons[kPause]].includes(ev.button)) {
+      padButton = ev.button;
+      break;
+    }
   }
-  while (mouse.down) await nextFrame();
+  while (mouse.down || (padButton >= 0 && padButtonHeld(padButton))) await nextFrame();
   InputMode();
   setCursorVisible(false);
   ScreenClear();
@@ -405,6 +419,7 @@ function showPrompt(text, value, buttonLabel) {
       <p>${escapeHtml(text)}</p>
       <input type="text" maxlength="255" value="${escapeHtml(value)}">
       <div class="rd-buttons"><button class="rd-default">${escapeHtml(buttonLabel)}</button></div>`);
+    dlg.dataset.padAfter = performance.now() + 800; // buttons mashed during Game Over don't enter the name
     const input = dlg.querySelector('input');
     const done = () => {
       close();
@@ -450,6 +465,10 @@ export function GetLevelNumber() {
 // --- preferences dialog (preferences.c) ---
 
 const elementNames = ['Forward', 'Backward', 'Left', 'Right', 'Kickdown', 'Brake', 'Fire (Mines)', 'Missile'];
+// Abort and Pause keys aren't configurable (as in the original), but their pad buttons are.
+const padElementNames = [...elementNames];
+padElementNames[kAbort] = 'Abort';
+padElementNames[kPause] = 'Pause';
 
 function keyName(macKey) {
   const s = G.data.resources.get('STR#', 128);
@@ -462,26 +481,72 @@ function keyName(macKey) {
   return `0x${macKey.toString(16)}`;
 }
 
-function ConfigureInput(keyCodes) {
+function ConfigureInput(input) {
   return new Promise((resolve) => {
-    const codes = [...keyCodes];
-    const rows = elementNames
-      .map((n, i) => `<div class="rd-row"><label>${n}:</label><button data-el="${i}" class="rd-key"></button></div>`)
+    const codes = [...input.keyCodes];
+    const pads = [...input.padButtons];
+    const rows = padElementNames
+      .map((n, i) => {
+        const key = i < elementNames.length ? `<button data-el="${i}" class="rd-key"></button>` : `<button class="rd-key" disabled>${escapeHtml(keyName(codes[i]))}</button>`;
+        return `<div class="rd-row"><label>${n}:</label>${key}<button data-el="${i}" class="rd-pad"></button></div>`;
+      })
       .join('');
     const { dlg, close } = makeDialog(`
-      <p class="rd-title">Configure Controls</p>${rows}
-      <p class="rd-small">Click an action, then press a key. Arrow keys and Z/X always work as alternates.</p>
+      <p class="rd-title">Configure Controls</p>
+      <div class="rd-row rd-head"><label></label><span class="rd-key">Key</span><span class="rd-pad">Gamepad</span></div>${rows}
+      <label class="rd-check"><input type="checkbox" name="padAnalog"> Analog steering and throttle (left stick, triggers)</label>
+      <p class="rd-small">Click an action, then press a key or pad button (Delete clears a pad button). Arrow keys and Z/X,
+      and the left stick and d-pad, always work as alternates.</p>
+      <p class="rd-small" name="padStatus"></p>
       <div class="rd-buttons"><button name="defaults">Defaults</button><button name="cancel">Cancel</button><button name="ok" class="rd-default">OK</button></div>`);
-    const refresh = () => dlg.querySelectorAll('.rd-key').forEach((b) => (b.textContent = keyName(codes[b.dataset.el])));
+    const analog = dlg.querySelector('[name=padAnalog]');
+    analog.checked = !!input.padAnalog;
+    const status = dlg.querySelector('[name=padStatus]');
+    const refresh = () => {
+      dlg.querySelectorAll('.rd-key[data-el]').forEach((b) => (b.textContent = keyName(codes[b.dataset.el])));
+      dlg.querySelectorAll('.rd-pad[data-el]').forEach((b) => (b.textContent = padButtonName(pads[b.dataset.el])));
+      const { ids, nonStandard } = padStatus();
+      const note = nonStandard ? ' (not a standard gamepad: only the buttons assigned here work, not its stick or d-pad)' : '';
+      status.textContent = ids.length ? `Gamepad: ${ids.join(', ')}${note}` : 'No gamepad found. Connect one and press a button on it.';
+    };
     refresh();
     let waiting = null;
-    dlg.querySelectorAll('.rd-key').forEach((b) =>
+    let padWaiting = null;
+    const stopPadWait = () => {
+      padWaiting = null;
+      setPadCapture(null);
+    };
+    dlg.querySelectorAll('.rd-key[data-el]').forEach((b) =>
       b.addEventListener('click', () => {
+        stopPadWait();
+        refresh();
         waiting = Number(b.dataset.el);
         b.textContent = 'Press a key…';
       }),
     );
+    dlg.querySelectorAll('.rd-pad[data-el]').forEach((b) =>
+      b.addEventListener('click', () => {
+        waiting = null;
+        refresh();
+        padWaiting = Number(b.dataset.el);
+        b.textContent = 'Press a button…';
+        setPadCapture((button) => {
+          pads[padWaiting] = button;
+          stopPadWait();
+          refresh();
+        });
+      }),
+    );
     const onKey = (e) => {
+      if (padWaiting !== null) {
+        // Delete or Backspace clears the pad button; any other key cancels.
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.code === 'Delete' || e.code === 'Backspace') pads[padWaiting] = -1;
+        stopPadWait();
+        refresh();
+        return;
+      }
       if (waiting === null) return;
       e.preventDefault();
       e.stopPropagation();
@@ -491,18 +556,30 @@ function ConfigureInput(keyCodes) {
       refresh();
     };
     window.addEventListener('keydown', onKey, true);
+    const onPadChange = () => {
+      if (waiting === null && padWaiting === null) refresh();
+    };
+    window.addEventListener('gamepadconnected', onPadChange);
+    window.addEventListener('gamepaddisconnected', onPadChange);
     const finish = (result) => {
+      stopPadWait();
       window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('gamepadconnected', onPadChange);
+      window.removeEventListener('gamepaddisconnected', onPadChange);
       close();
       resolve(result);
     };
     dlg.querySelector('[name=defaults]').addEventListener('click', () => {
+      stopPadWait();
+      waiting = null;
       const d = defaultKeyCodes();
       for (let i = 0; i < elementNames.length; i++) codes[i] = d[i];
+      pads.splice(0, kNumElements, ...defaultPadButtons());
+      analog.checked = true;
       refresh();
     });
     dlg.querySelector('[name=cancel]').addEventListener('click', () => finish(null));
-    dlg.querySelector('[name=ok]').addEventListener('click', () => finish(codes));
+    dlg.querySelector('[name=ok]').addEventListener('click', () => finish({ keyCodes: codes, padButtons: pads, padAnalog: analog.checked ? 1 : 0 }));
   });
 }
 
@@ -532,7 +609,7 @@ export function Preferences() {
     const syncSound = () => ['volume', 'engineSound', 'hqSound'].forEach((n) => (q(n).disabled = !q('sound').checked));
     syncSound();
     q('sound').addEventListener('change', syncSound);
-    let keyCodes = [...p.keyCodes];
+    let controls = { keyCodes: [...p.keyCodes], padButtons: [...p.padButtons], padAnalog: p.padAnalog };
     q('volume').addEventListener('change', () => {
       const saved = { volume: p.volume, sound: p.sound };
       p.volume = Number(q('volume').value);
@@ -542,8 +619,8 @@ export function Preferences() {
     });
     q('controls').addEventListener('click', async () => {
       dlg.style.visibility = 'hidden';
-      const result = await ConfigureInput(keyCodes);
-      if (result) keyCodes = result;
+      const result = await ConfigureInput(controls);
+      if (result) controls = result;
       dlg.style.visibility = '';
     });
     const finish = async (ok) => {
@@ -553,8 +630,11 @@ export function Preferences() {
         p.volume = Number(q('volume').value);
         p.engineSound = q('engineSound').checked ? 1 : 0;
         p.hqSound = q('hqSound').checked ? 1 : 0;
-        for (let i = 0; i < elementNames.length; i++) p.keyCodes[i] = keyCodes[i];
+        for (let i = 0; i < elementNames.length; i++) p.keyCodes[i] = controls.keyCodes[i];
+        p.padButtons = [...controls.padButtons];
+        p.padAnalog = controls.padAnalog;
         savePrefs();
+        window.dispatchEvent(new Event('rd-prefs')); // the customization panel shows the pad buttons
         InitChannels();
         updateKeyBindings();
       }

@@ -135,7 +135,8 @@ html:not([data-scale=off]) #game {
   border-radius: 4px;
 }
 
-.rd-dialog .rd-key {
+.rd-dialog .rd-key,
+.rd-dialog .rd-pad {
   min-width: 120px;
 }
 
@@ -254,4 +255,30 @@ html[data-scale=off] #rd-customize {
 #rd-customize fieldset > label {
   display: block;
   margin: 3px 0;
+}
+
+#rd-customize .rd-guide {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 8px;
+  margin: 3px 0 8px;
+  font-size: 11px;
+}
+
+#rd-customize .rd-guide dd {
+  margin: 0;
+  text-align: right;
+}
+
+.rd-dialog .rd-head {
+  font-weight: bold;
+}
+
+.rd-dialog .rd-head span {
+  text-align: center;
+}
+
+.rd-dialog .rd-check {
+  display: block;
+  margin: 8px 0;
 }

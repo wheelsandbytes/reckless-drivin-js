@@ -82,6 +82,8 @@ export function DisposeLevel() {
 
 export async function StartGame(lcheat) {
   DisposeInterface();
+  // A gamepad can start a game while a customization panel field has the keyboard.
+  document.activeElement?.blur();
   G.playerLives = 3;
   G.extraLives = 0;
   G.playerAddOns = 0;

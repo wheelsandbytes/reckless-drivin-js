@@ -4,6 +4,7 @@
 
 import { G } from './state.js';
 import { setReservedRight } from './scale.js';
+import { padGuide } from './gamepad.js';
 import {
   addOnChoices, defaultCustomization, isCustomized, parseVehicleID, parseLives, parseWeapons,
   loadCustomization, saveCustomization, kMaxLives, kMaxWeapons,
@@ -67,6 +68,9 @@ export function initCustomizePanel() {
       <fieldset><legend>Sound</legend>
         <label><input type="checkbox" name="quietSirens" disabled> Police sirens at half volume</label>
         <p class="rd-small">Applies right away; High Scores stay enabled.</p></fieldset>
+      <fieldset><legend>Gamepad controls</legend>
+        <dl class="rd-guide" data-role="padGuide"></dl>
+        <p class="rd-small">To change them, open Preferences in the game's menu, then Configure Controls.</p></fieldset>
       <p class="rd-small">Esc returns the keyboard to the game.</p>
       <button type="button" name="reset" disabled>Reset to defaults</button>
     </div>`;
@@ -102,6 +106,12 @@ export function initCustomizePanel() {
   };
   new ResizeObserver(reserve).observe(panel);
   reserve();
+
+  // Shows the buttons as assigned in the game's Configure Controls dialog.
+  const showPadGuide = () => {
+    q('[data-role=padGuide]').innerHTML = padGuide(G.prefs.padButtons).map(([action, buttons]) => `<dt>${action}</dt><dd>${buttons}</dd>`).join('');
+  };
+  window.addEventListener('rd-prefs', showPadGuide);
 
   const hasObjectType = (id) => !!G.data?.packs?.get(128)?.entries.has(id);
   const show = (c) => {
@@ -177,6 +187,7 @@ export function initCustomizePanel() {
       for (const el of panel.querySelectorAll('[disabled]')) el.disabled = false;
       ready = true;
       show(loadCustomization(localStorage));
+      showPadGuide();
       update();
     },
   };

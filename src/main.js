@@ -66,7 +66,7 @@ async function main() {
       await FadeScreen(0);
       for (;;) {
         const ev = await waitEvent(1000);
-        if (ev && ev.type === 'mousedown') break;
+        if (ev && (ev.type === 'mousedown' || ev.type === 'padbutton')) break;
       }
       G.exit = false;
       await InitInterface();

@@ -1,7 +1,7 @@
 // Game start/end and level loading (gameinitexit.c).
 
 import { G, kNormalPlayerCarID, kNormalPlayerBoatID, kObjectDriveUp, kMaxZoomVelo } from './state.js';
-import { screen, FadeScreen, ScreenClear, nextFrame, present, GetMSTime } from './screen.js';
+import { screen, hiRes, setDrawTarget, FadeScreen, ScreenClear, nextFrame, present, presentHiRes, GetMSTime } from './screen.js';
 import { newSentinel, NewObject, RemoveObject, InsertObjectGroup, SortObjects } from './objects.js';
 import { SpriteUnused, DrawSprite } from './sprites.js';
 import { ClearTextFX } from './textfx.js';
@@ -134,7 +134,9 @@ const kGameOverStepsPerFrame = 8;
 async function GameOverAnim() {
   const type = RanInt(0, 2);
   const side = RanProb(0.5);
-  screen.base = screen.front;
+  const hi = hiRes.visible; // the last frame was drawn with high-resolution graphics
+  const k = hi ? hiRes.k : 1;
+  setDrawTarget(hi ? hiRes.front : screen.front, k);
   const animStart = GetMSTime();
   let lastT = 0;
   let t;
@@ -150,14 +152,15 @@ async function GameOverAnim() {
         dir = (side ? 1 : -1) * 2 * PI * st;
       } else if (side) yPos = 240 * (4.0 / 3.0) * (1.0 / (-st - 1.0) + 1.0);
       else yPos = 480 - 240 * (4.0 / 3.0) * (1.0 / (-st - 1.0) + 1.0);
-      DrawSprite(kGameOverSprite, 320, yPos, dir, size);
+      DrawSprite(kGameOverSprite, 320 * k, yPos * k, dir, size * k);
     }
     lastT = t;
-    present();
+    if (hi) presentHiRes();
+    else present();
     if (t > kFadeStart) await FadeScreen(256 - ((t - kFadeStart) / (kAnimDuration - kFadeStart)) * 256 + 256);
     await nextFrame();
   } while (t < kAnimDuration);
-  screen.base = screen.back;
+  setDrawTarget(screen.back);
   ScreenClear();
   await FadeScreen(512);
 }

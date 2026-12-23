@@ -14,7 +14,7 @@ test('one checkbox per add-on, named as in the game', () => {
 });
 
 test('defaults are the normal game and are not customized', () => {
-  assert.deepEqual(defaultCustomization(), { level: 1, car: 128, addOns: 0, lives: 3, mines: 0, missiles: 0, quietSirens: false });
+  assert.deepEqual(defaultCustomization(), { level: 1, car: 128, addOns: 0, lives: 3, mines: 0, missiles: 0, quietSirens: false, hiRes: true });
   assert.equal(isCustomized(defaultCustomization()), false);
 });
 
@@ -30,6 +30,17 @@ test('any change from the defaults counts as customized', () => {
 
 test('quieter sirens are audio only and keep high scores', () => {
   assert.equal(isCustomized({ ...defaultCustomization(), quietSirens: true }), false);
+});
+
+test('high-resolution graphics are on by default, keep high scores, and turning them off is saved', () => {
+  const off = { ...defaultCustomization(), hiRes: false };
+  assert.equal(isCustomized(off), false);
+  assert.equal(normalizeCustomization({ hiRes: 0 }).hiRes, true);
+  assert.equal(normalizeCustomization({ hiRes: false }).hiRes, false);
+  let saved = null;
+  const storage = { getItem: () => saved, setItem: (k, v) => { saved = v; }, removeItem: () => { saved = null; } };
+  saveCustomization(storage, off);
+  assert.deepEqual(loadCustomization(storage), off);
 });
 
 test('normalize fills in missing or bad fields (older or damaged saves)', () => {

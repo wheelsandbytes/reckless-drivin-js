@@ -18,10 +18,10 @@ export const kDefaultLives = 3;
 export const kMaxLives = 99; // the HUD shows two digits
 export const kMaxWeapons = 99; // starting mines and missiles; the original starts with none
 
-// level, car, addOns, lives, mines and missiles change the game; quietSirens only plays the
-// police siren at half volume, so it doesn't count as a change for high scores.
+// level, car, addOns, lives, mines and missiles change the game; quietSirens (police siren at half
+// volume) and hiRes (high-resolution graphics) don't, so they don't count as a change for high scores.
 export function defaultCustomization() {
-  return { level: 1, car: kNormalPlayerCarID, addOns: 0, lives: kDefaultLives, mines: 0, missiles: 0, quietSirens: false };
+  return { level: 1, car: kNormalPlayerCarID, addOns: 0, lives: kDefaultLives, mines: 0, missiles: 0, quietSirens: false, hiRes: true };
 }
 
 const inRange = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
@@ -39,7 +39,8 @@ export function normalizeCustomization(c, numLevels = 10) {
   const mines = validWeapons(c.mines) ? c.mines : d.mines;
   const missiles = validWeapons(c.missiles) ? c.missiles : d.missiles;
   const quietSirens = typeof c.quietSirens === 'boolean' ? c.quietSirens : d.quietSirens;
-  return { level, car, addOns, lives, mines, missiles, quietSirens };
+  const hiRes = typeof c.hiRes === 'boolean' ? c.hiRes : d.hiRes;
+  return { level, car, addOns, lives, mines, missiles, quietSirens, hiRes };
 }
 
 // True if the settings change the game (high scores are then disabled).
@@ -51,7 +52,10 @@ export function isCustomized(c) {
   );
 }
 
-const isDefault = (c) => !isCustomized(c) && c.quietSirens === defaultCustomization().quietSirens;
+const isDefault = (c) => {
+  const d = defaultCustomization();
+  return !isCustomized(c) && c.quietSirens === d.quietSirens && c.hiRes === d.hiRes;
+};
 
 // Parses the Vehicle# field: a whole number that is an entry in pack 128 (object types), the same
 // check as the original's testing dialog. Returns the ID, or null if it isn't one.

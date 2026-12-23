@@ -8,6 +8,7 @@ import { sin, cos } from './trig.js';
 import { VEC2D_Value, VEC2D_DotProduct, P2D } from './vec2d.js';
 import { MoveObjects, NewObject, KillObject, FireWeapon, GetUniquePos, trackPoint } from './objects.js';
 import { RenderFrame } from './renderframe.js';
+import { clockNudge, RefreshMeter } from './pacing.js';
 import { SetCarSound, SimplePlaySound } from './sound.js';
 import { NewTextEffect, kEffectSinLines, kEffectMoveDown, kEffectMoveUp, kEffectExplode } from './textfx.js';
 import { EndGame } from './gameinitexit.js';
@@ -43,8 +44,19 @@ function CheckFrameTime() {
   return G.frameCount > optFrameCount();
 }
 
+const refreshMeter = new RefreshMeter();
+
+// Waits until the next frame is due: at least one refresh, as drawing twice in one is never seen.
 async function CheckTimeSkip() {
-  while (G.frameCount > optFrameCount()) await nextFrame();
+  let refresh;
+  do {
+    await nextFrame();
+    refresh = refreshMeter.add(GetMSTime()) * kCalcFPMS;
+  } while (G.frameCount > optFrameCount());
+  if (refresh) {
+    const ticks = (GetMSTime() - G.startMS) * kCalcFPMS;
+    G.startMS -= clockNudge(ticks - Math.floor(ticks), refresh) / kCalcFPMS;
+  }
 }
 
 export function CopClear() {

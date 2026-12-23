@@ -61,6 +61,9 @@ export function initCustomizePanel() {
       <fieldset><legend>Add-ons always on</legend>${addOns}</fieldset>
       <p class="rd-status" data-role="status" aria-live="polite"></p>
       <p class="rd-small">These apply at the next game start.</p>
+      <fieldset><legend>Graphics</legend>
+        <label><input type="checkbox" name="hiRes" disabled> High resolution</label>
+        <p class="rd-small">Applies right away; High Scores stay enabled.</p></fieldset>
       <fieldset><legend>Sound</legend>
         <label><input type="checkbox" name="quietSirens" disabled> Police sirens at half volume</label>
         <p class="rd-small">Applies right away; High Scores stay enabled.</p></fieldset>
@@ -77,6 +80,7 @@ export function initCustomizePanel() {
   const mines = q('[name=mines]');
   const missiles = q('[name=missiles]');
   const quietSirens = q('[name=quietSirens]');
+  const hiRes = q('[name=hiRes]');
   const boxes = [...panel.querySelectorAll('[name=addon]')];
   let ready = false;
 
@@ -107,6 +111,7 @@ export function initCustomizePanel() {
     mines.value = String(c.mines);
     missiles.value = String(c.missiles);
     quietSirens.checked = c.quietSirens;
+    hiRes.checked = c.hiRes;
     for (const b of boxes) b.checked = !!(c.addOns & Number(b.value));
   };
   // Marks a text field valid or not.
@@ -137,9 +142,11 @@ export function initCustomizePanel() {
       mines: weapons.mines ?? saved.mines,
       missiles: weapons.missiles ?? saved.missiles,
       quietSirens: quietSirens.checked,
+      hiRes: hiRes.checked,
     };
     saveCustomization(localStorage, c);
     G.sirenVolume = c.quietSirens ? 0.5 : 1;
+    G.hiRes = c.hiRes;
     const on = isCustomized(c);
     const status = q('[data-role=status]');
     status.textContent = on ? 'Changed from the defaults: High Scores are disabled!' : 'Defaults: High Scores are enabled.';

@@ -1,14 +1,21 @@
 // Zoomed scanline road/terrain renderer (roaddraw.c, 16-bit path).
 
-import { G, kXSize, kYSize } from './state.js';
+import { G, kXSize } from './state.js';
 import { screen } from './screen.js';
 
 // Float to C SInt16 (truncate, wrap).
 const toS16 = (v) => ((v | 0) << 16) >> 16;
 
+// Road edge v (in 640x480 pixels) on a target k times that size. Edges that overflow the original's
+// SInt16 wrap to the same place at every resolution.
+function edge(v, k) {
+  const x = toS16(v);
+  return x === (v | 0) ? (v * k) | 0 : x * k;
+}
+
 function drawLineZoomed(buf, dp, xDrawStart, x1, x2, y, xDrift, yDrift, data, zoom) {
   if (x1 < 0) x1 = 0;
-  if (x2 > kXSize) x2 = kXSize;
+  if (x2 > screen.width) x2 = screen.width;
   if (x2 < x1) return dp;
   const v = ((-y + yDrift) & 0x7f) << 7;
   let u = (((x1 * zoom + xDrawStart + xDrift) | 0) & 0x7f) << 8;
@@ -28,7 +35,7 @@ function drawBorderZoomed(buf, dp, x1, x2, y, data, zoom) {
     u = Math.trunc(-x1 * 256 * zoom);
     x1 = 0;
   }
-  if (x2 > kXSize) x2 = kXSize;
+  if (x2 > screen.width) x2 = screen.width;
   if (x2 < x1) return dp;
   const dudx = (zoom * 256) | 0;
   for (let n = x2 - x1; n > 0; n--) {
@@ -55,7 +62,8 @@ const kMaxX = 0x7fffffff;
 
 export function DrawRoadZoomed16(xDrawStart, yDrawStart, zoom) {
   const buf = screen.base;
-  const invZoom = 1 / zoom;
+  const k = screen.width / kXSize;
+  const invZoom = 1 / (zoom * k); // of a 640x480 pixel
   const ri = G.roadInfo;
   const backgrTex = G.data.texture(ri.backgroundTex);
   const roadTex = G.data.texture(ri.foregroundTex);
@@ -66,7 +74,7 @@ export function DrawRoadZoomed16(xDrawStart, yDrawStart, zoom) {
   const xStart = Math.trunc(xDrawStart);
   const xFront = Math.trunc(G.xFrontDriftPos);
   const yFront = Math.trunc(G.yFrontDriftPos);
-  for (let screenY = 0; screenY < kYSize; screenY++) {
+  for (let screenY = 0; screenY < screen.height; screenY++) {
     let worldY = yDrawStart - screenY * zoom;
     if (worldY < 0) worldY = 0;
     else if (worldY > G.roadLength * 2) worldY = G.roadLength * 2;
@@ -81,12 +89,12 @@ export function DrawRoadZoomed16(xDrawStart, yDrawStart, zoom) {
     else if (ceilSplit && floorSplit) {
       if (road[c + 3] < road[f + 2] || road[c + 2] > road[f + 3]) floorPerc = 1;
     }
-    const r0 = toS16((floorPerc * road[f] + (1 - floorPerc) * road[c] - xDrawStart) * invZoom);
-    const r1 = toS16((floorPerc * road[f + 1] + (1 - floorPerc) * road[c + 1] - xDrawStart) * invZoom);
-    const r2 = toS16((floorPerc * road[f + 2] + (1 - floorPerc) * road[c + 2] - xDrawStart) * invZoom);
-    const r3 = toS16((floorPerc * road[f + 3] + (1 - floorPerc) * road[c + 3] - xDrawStart) * invZoom);
+    const r0 = edge((floorPerc * road[f] + (1 - floorPerc) * road[c] - xDrawStart) * invZoom, k);
+    const r1 = edge((floorPerc * road[f + 1] + (1 - floorPerc) * road[c + 1] - xDrawStart) * invZoom, k);
+    const r2 = edge((floorPerc * road[f + 2] + (1 - floorPerc) * road[c + 2] - xDrawStart) * invZoom, k);
+    const r3 = edge((floorPerc * road[f + 3] + (1 - floorPerc) * road[c + 3] - xDrawStart) * invZoom, k);
     const y = Math.trunc(worldY);
-    let dp = screenY * kXSize;
+    let dp = screenY * screen.width;
     dp = drawBorderLineZoomed(buf, dp, xStart, kMinX, r0, y, backgrTex, leftBorder, rightBorder, zoom);
     dp = drawLineZoomed(buf, dp, xStart, r0, r1, y, xFront, yFront, roadTex, zoom);
     dp = drawBorderLineZoomed(buf, dp, xStart, r1, r2, y, backgrTex, leftBorder, rightBorder, zoom);

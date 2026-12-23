@@ -131,7 +131,7 @@ try {
   assert.equal(await page.textContent(`${P} [data-role=carError]`), '');
   for (const bit of [kAddOnTurbo, kAddOnSpikes, kAddOnLock]) await page.check(`${P} [name=addon][value="${bit}"]`);
   assert.match(await statusText(), /High Scores are disabled/);
-  assert.deepEqual(await saved(), { level: 9, car: kVehicle, addOns: forced, lives: 3, mines: 0, missiles: 0, quietSirens: true });
+  assert.deepEqual(await saved(), { level: 9, car: kVehicle, addOns: forced, lives: 3, mines: 0, missiles: 0, quietSirens: true, hiRes: true });
   for (const [w, h] of [[800, 600], [1440, 900], [640, 480]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(300);
@@ -291,7 +291,8 @@ try {
   assert.equal(await page.inputValue(`${P} [name=lives]`), '3');
   assert.equal(await page.inputValue(`${P} [name=mines]`), '0');
   assert.equal(await page.inputValue(`${P} [name=missiles]`), '0');
-  assert.equal((await page.$$(`${P} input[type=checkbox]:checked`)).length, 0);
+  assert.equal((await page.$$(`${P} input[type=checkbox]:checked:not([name=hiRes])`)).length, 0);
+  assert.equal(await page.isChecked(`${P} [name=hiRes]`), true);
   await blur();
   await page.keyboard.press('KeyS');
   await started();

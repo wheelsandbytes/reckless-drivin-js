@@ -4,7 +4,7 @@
 import { G, kXSize, kYSize, kFrameDuration, kInvLines } from './state.js';
 import { screen } from './screen.js';
 import { sin, PI } from './trig.js';
-import { decodeTokens, kDrawPixelsToken, kSkipPixelsToken } from './rle.js';
+import { decodeTokens, kDrawPixelsToken, kSkipPixelsToken, copyOddPixel } from './rle.js';
 import { toInt } from './sprites.js';
 
 export const kEffectExplode = 1 << 0;
@@ -67,7 +67,7 @@ function drawCharLine(tokens, idx, x, y) {
           buf[dst + i] = t.pixels[i];
           buf[dst + i + 1] = t.pixels[i + 1];
         }
-        if (t.n - 1 >= i) buf[dst + i] = (t.pixels[i] & 0xff00) | (buf[dst + i] & 0x00ff);
+        if (t.n - 1 >= i) copyOddPixel(buf, dst + i, t.pixels[i]);
       }
       dst += t.n;
     } else if (t.op === kSkipPixelsToken) {

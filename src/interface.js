@@ -419,6 +419,7 @@ function showPrompt(text, value, buttonLabel) {
       <p>${escapeHtml(text)}</p>
       <input type="text" maxlength="255" value="${escapeHtml(value)}">
       <div class="rd-buttons"><button class="rd-default">${escapeHtml(buttonLabel)}</button></div>`);
+    dlg.dataset.padAfter = performance.now() + 800; // buttons mashed during Game Over don't enter the name
     const input = dlg.querySelector('input');
     const done = () => {
       close();
@@ -504,8 +505,9 @@ function ConfigureInput(input) {
     const refresh = () => {
       dlg.querySelectorAll('.rd-key[data-el]').forEach((b) => (b.textContent = keyName(codes[b.dataset.el])));
       dlg.querySelectorAll('.rd-pad[data-el]').forEach((b) => (b.textContent = padButtonName(pads[b.dataset.el])));
-      const ids = padStatus();
-      status.textContent = ids.length ? `Gamepad: ${ids.join(', ')}` : 'No gamepad found. Connect one and press a button on it.';
+      const { ids, nonStandard } = padStatus();
+      const note = nonStandard ? ' (not a standard gamepad: only the buttons assigned here work, not its stick or d-pad)' : '';
+      status.textContent = ids.length ? `Gamepad: ${ids.join(', ')}${note}` : 'No gamepad found. Connect one and press a button on it.';
     };
     refresh();
     let waiting = null;

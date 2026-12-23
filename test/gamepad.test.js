@@ -2,17 +2,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  readPads, padElement, padAmount, padSteering, steerToward, defaultPadButtons, padButtonName, anyPadButton,
+  readPads, padElement, padAmount, padSteering, steerToward, defaultPadButtons, padButtonName,
 } from '../src/gamepad.js';
 import { kForward, kBackward, kLeft, kRight, kKickdown, kBrake, kFire, kMissile, kAbort, kPause, kFrameDuration } from '../src/state.js';
 
 // A standard-mapping pad: 17 buttons, 4 axes. `pressed` maps button index -> value (1 for digital).
-function fakePad({ pressed = {}, axes = [0, 0, 0, 0], connected = true, id = 'Fake Pad' } = {}) {
+function fakePad({ pressed = {}, axes = [0, 0, 0, 0], connected = true, id = 'Fake Pad', index = 0, mapping = 'standard' } = {}) {
   const buttons = Array.from({ length: 17 }, (_, i) => {
     const value = pressed[i] ?? 0;
     return { pressed: value > 0.1, touched: value > 0, value };
   });
-  return { id, index: 0, connected, mapping: 'standard', buttons, axes, timestamp: 0 };
+  return { id, index, connected, mapping, buttons, axes, timestamp: 0 };
 }
 
 const prefs = (over = {}) => ({ padButtons: defaultPadButtons(), padAnalog: 1, ...over });
@@ -64,7 +64,7 @@ test('analog triggers set the throttle amount; digital mode gives 1', () => {
   // A resting trigger below the threshold isn't pressed.
   const rest = readPads([fakePad({ pressed: { 6: 0.05 } })]);
   assert.equal(padElement(rest, prefs(), kBackward), false);
-  assert.equal(anyPadButton(rest), false);
+  assert.deepEqual(rest.active, []);
 });
 
 test('stick: analog target with dead zone, or digital past half', () => {
@@ -118,4 +118,25 @@ test('steerToward stops at partial targets and recenters at the keyboard rate', 
   s = steerToward(s, 0.1, kFrameDuration);
   assert.ok(Math.abs(s - (0.4 - 8 * kFrameDuration)) < 1e-12);
   assert.equal(steerToward(0.4, -0.3, kFrameDuration), -0.3); // sign flip snaps, like the keyboard
+});
+
+test('pads without the standard mapping: only assigned buttons count, not axes or the d-pad', () => {
+  const s = readPads([fakePad({ mapping: '', axes: [-1, 1, -1, 1], pressed: { 5: 1, 12: 1 } })]);
+  assert.equal(s.nonStandard, true);
+  assert.equal(padSteering(s, prefs()), null);
+  for (const padAnalog of [0, 1]) for (const e of [kLeft, kRight, kForward]) assert.equal(padElement(s, prefs({ padAnalog }), e), false);
+  const padButtons = defaultPadButtons();
+  padButtons[kForward] = 5;
+  assert.equal(padElement(s, prefs({ padButtons }), kForward), true);
+  assert.equal(padAmount(s, prefs({ padButtons }), kForward), 1);
+  // A standard pad next to it keeps working.
+  const both = readPads([fakePad({ mapping: '', axes: [-1] }), fakePad({ index: 1, axes: [0.6, 0, 0, 0], pressed: { 12: 1 } })]);
+  assert.ok(Math.abs(padSteering(both, prefs()) - 0.5) < 1e-9);
+  assert.equal(padElement(both, prefs(), kForward), true);
+});
+
+test('tells which pads are connected and which are in use', () => {
+  const s = readPads([fakePad(), null, fakePad({ index: 2, pressed: { 7: 1 } }), fakePad({ index: 3, axes: [0.9, 0, 0, 0] })]);
+  assert.deepEqual(s.indexes, [0, 2, 3]);
+  assert.deepEqual(s.active, [2, 3]);
 });

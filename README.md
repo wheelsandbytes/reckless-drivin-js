@@ -87,6 +87,7 @@ node test/credits.mjs    # browser: finish level 10, end credits, weapons
 node test/customize.mjs  # browser: customization panel, layout, applied settings, high scores off, reset
 node test/hires.mjs      # browser: high-resolution graphics, identical gameplay with them on and off
 node test/gamepad.mjs    # browser: a fake gamepad in menus, driving, pause and Configure Controls
+node test/gamepad-edge.mjs  # browser: pads coming and going, two pads, non-standard pads, held buttons
 ```
 
 The browser tests use Playwright with the locally installed Google Chrome (`channel: 'chrome'`).
@@ -133,8 +134,9 @@ version.
   alongside the keyboard, read once per simulation tick. The left stick steers and the triggers
   set the throttle and brake in proportion, using the keyboard’s own steering and throttle ramps;
   turn **Analog steering and throttle** off in Configure Controls to make them digital. Pad buttons
-  are assigned in Configure Controls, which also gets Pause and Abort rows for the pad. The game
-  pauses if the pad in use disconnects. Without a pad connected nothing changes.
+  are assigned in Configure Controls, which also gets Pause and Abort rows for the pad. On
+  controllers without the standard mapping, such as some joysticks and wheels, only assigned buttons
+  work. The game pauses if the pad in use disconnects. Without a pad connected nothing changes.
 
 ## Differences from the original
 

@@ -60,46 +60,63 @@ const kStickDigital = 0.5; // without analog steering, the stick presses Left/Ri
 const buttonValue = (b) => (typeof b === 'number' ? b : (b?.value ?? 0));
 const buttonPressed = (b) => (typeof b === 'number' ? b > kButtonThreshold : !!b && (b.pressed || b.value > kButtonThreshold));
 
+// indexes: connected pads; active: the ones with a button or the stick in use; nonStandard: whether
+// any pad lacks the standard mapping; standardPressed: buttons held on pads that have it.
 export function newPadState() {
-  return { connected: false, ids: [], pressed: [], values: [], stickX: 0 };
+  return {
+    connected: false, ids: [], indexes: [], active: [], nonStandard: false, pressed: [], standardPressed: [], values: [], stickX: 0,
+  };
 }
 
-// Merges every connected pad from a navigator.getGamepads() result into one snapshot.
+// Merges every connected pad from a navigator.getGamepads() result into one snapshot. Without the
+// standard mapping there's no telling what an axis is (a joystick throttle may rest at -1), so only
+// the buttons of such pads count, where they are assigned.
 export function readPads(pads, state = newPadState()) {
   state.connected = false;
   state.ids.length = 0;
+  state.indexes.length = 0;
+  state.active.length = 0;
+  state.nonStandard = false;
   state.pressed.length = 0;
+  state.standardPressed.length = 0;
   state.values.length = 0;
   state.stickX = 0;
-  for (const pad of pads ?? []) {
+  for (const [slot, pad] of [...(pads ?? [])].entries()) {
     if (!pad || pad.connected === false) continue;
+    const standard = pad.mapping === 'standard';
+    const index = pad.index ?? slot;
+    let active = false;
     state.connected = true;
     state.ids.push(pad.id);
+    state.indexes.push(index);
+    if (!standard) state.nonStandard = true;
     (pad.buttons ?? []).forEach((b, i) => {
-      state.pressed[i] = !!state.pressed[i] || buttonPressed(b);
-      state.values[i] = Math.max(state.values[i] ?? 0, buttonPressed(b) ? buttonValue(b) || 1 : 0);
+      const p = buttonPressed(b);
+      if (p) active = true;
+      state.pressed[i] = !!state.pressed[i] || p;
+      state.standardPressed[i] = !!state.standardPressed[i] || (p && standard);
+      state.values[i] = Math.max(state.values[i] ?? 0, p ? buttonValue(b) || 1 : 0);
     });
-    const x = pad.axes?.[0] ?? 0;
+    const x = standard ? (pad.axes?.[0] ?? 0) : 0;
+    if (Math.abs(x) > kStickDeadZone) active = true;
     if (Math.abs(x) > Math.abs(state.stickX)) state.stickX = x;
+    if (active) state.active.push(index);
   }
   return state;
 }
 
-export function anyPadButton(state) {
-  return state.pressed.some(Boolean);
-}
-
-function buttonsFor(element, padButtons) {
+// The buttons now holding an element down: its assigned one, and the fixed d-pad alternates.
+function heldButtons(state, element, padButtons) {
   const b = padButtons?.[element] ?? -1;
-  const list = b >= 0 ? [b] : [];
-  for (const a of alternates[element] ?? []) if (!list.includes(a)) list.push(a);
-  return list;
+  const held = b >= 0 && state.pressed[b] ? [b] : [];
+  for (const a of alternates[element] ?? []) if (a !== b && state.standardPressed[a]) held.push(a);
+  return held;
 }
 
 // Whether the pad holds a game element down, as a digital input.
 export function padElement(state, prefs, element) {
   if (!state.connected) return false;
-  for (const b of buttonsFor(element, prefs.padButtons)) if (state.pressed[b]) return true;
+  if (heldButtons(state, element, prefs.padButtons).length) return true;
   if (!prefs.padAnalog) {
     if (element === kLeft && state.stickX < -kStickDigital) return true;
     if (element === kRight && state.stickX > kStickDigital) return true;
@@ -111,8 +128,7 @@ export function padElement(state, prefs, element) {
 export function padAmount(state, prefs, element) {
   if (!state.connected) return 0;
   let amount = 0;
-  for (const b of buttonsFor(element, prefs.padButtons)) {
-    if (!state.pressed[b]) continue;
+  for (const b of heldButtons(state, element, prefs.padButtons)) {
     const v = state.values[b] ?? 1;
     amount = Math.max(amount, !prefs.padAnalog || v >= 1 ? 1 : (v - kButtonThreshold) / (1 - kButtonThreshold));
   }

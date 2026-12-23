@@ -6,6 +6,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { startServer, state } from './smoke.mjs';
+import { fakePads } from './fakepads.mjs';
 
 const out = new URL('./out/', import.meta.url).pathname;
 await mkdir(out, { recursive: true });
@@ -15,16 +16,7 @@ const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
 const errors = [];
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 page.on('pageerror', (e) => errors.push(String(e)));
-await page.addInitScript(() => {
-  // window.fakePad.buttons: index -> value; .axes; .connected.
-  window.fakePad = { connected: true, buttons: {}, axes: [0, 0, 0, 0] };
-  navigator.getGamepads = () => {
-    const f = window.fakePad;
-    if (!f.connected) return [null, null, null, null];
-    const buttons = Array.from({ length: 17 }, (_, i) => ({ value: f.buttons[i] ?? 0, pressed: (f.buttons[i] ?? 0) > 0.1, touched: false }));
-    return [{ id: 'Fake Standard Pad', index: 0, connected: true, mapping: 'standard', timestamp: performance.now(), buttons, axes: [...f.axes] }, null, null, null];
-  };
-});
+await page.addInitScript(fakePads);
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
 const shot = (name) => page.locator('#game').screenshot({ path: join(out, `${name}.png`) });
 const pad = (fn) => page.evaluate(fn);
@@ -79,8 +71,9 @@ try {
   check('half RT gives half throttle', Math.abs(half.throttle - 0.5) < 0.01, `throttle ${half.throttle.toFixed(3)}`);
   await pad(() => (window.fakePad.buttons[7] = 1));
   await page.waitForTimeout(2000);
+  // Traffic can slow the car down, so only the input has an exact value.
   const full = await state(page);
-  check('full RT drives', full.player.speed > 30, `speed ${full.player.speed}`);
+  check('full RT drives', (await input()).throttle === 1 && full.player.speed > 5, `speed ${full.player.speed}`);
   await shot('pad-02-driving');
 
   // Half stick left: steering settles at (0.5 - 0.2) / 0.8 = 0.375.

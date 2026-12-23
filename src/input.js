@@ -9,7 +9,7 @@ import {
 import { sin, cos } from './trig.js';
 import { VEC2D_DotProduct, P2D } from './vec2d.js';
 import {
-  readPads, getPads, newPadState, padElement, padAmount, padSteering, steerToward, anyPadButton, kPadA, kPadB, kPadStart,
+  readPads, getPads, newPadState, padElement, padAmount, padSteering, steerToward, kPadA, kPadB, kPadStart,
 } from './gamepad.js';
 
 const kMinSwitchDelay = 15;
@@ -62,7 +62,12 @@ const pad = newPadState(); // read once per simulation tick in Input()
 const menuPad = newPadState(); // read every display frame for menus and dialogs
 let padTapped = false; // a pad button was pressed since the last poll, like `tapped`
 let padCapture = null;
-let padUsed = false;
+let padInUse = -1; // index of the pad last used in play, or -1
+let padsKnown = []; // pads seen by the last menu poll
+let ignoreDialogPressesUntil = 0;
+const kNewPadGrace = 300; // ms
+const padHeldOver = new Array(kNumElements).fill(false); // held since before play began or resumed
+let playBegins = false;
 
 export function elementCodes(element) {
   const codes = [...(macKeyToCodes[G.prefs.keyCodes[element]] ?? [])];
@@ -134,7 +139,7 @@ export function setPadCapture(fn) {
 }
 
 export function padStatus() {
-  return readPads(getPads()).ids;
+  return readPads(getPads());
 }
 
 export function padButtonHeld(button) {
@@ -150,6 +155,9 @@ function onPadPress(button) {
   const dialogs = [...document.querySelectorAll('.rd-dialog')].filter((d) => d.style.visibility !== 'hidden');
   const dlg = dialogs.at(-1);
   if (dlg) {
+    // Browsers hide a pad until a button is pressed: that press only makes it show up. Dialogs that
+    // open while buttons are likely in use (data-pad-after) ignore the pad for a moment, too.
+    if (performance.now() < Math.max(ignoreDialogPressesUntil, Number(dlg.dataset.padAfter ?? 0))) return;
     if (button === kPadA || button === kPadStart) dlg.querySelector('.rd-default')?.click();
     else if (button === kPadB) dlg.querySelector('[name=cancel]')?.click();
     return;
@@ -162,6 +170,8 @@ function onPadPress(button) {
 function pollMenuPad() {
   const was = [...menuPad.pressed];
   readPads(getPads(), menuPad);
+  if (menuPad.indexes.some((i) => !padsKnown.includes(i))) ignoreDialogPressesUntil = performance.now() + kNewPadGrace;
+  padsKnown = [...menuPad.indexes];
   menuPad.pressed.forEach((p, i) => {
     if (p && !was[i]) onPadPress(i);
   });
@@ -208,15 +218,21 @@ function ElementAmount(element) {
 }
 
 function PollGamepad() {
-  const wasConnected = pad.connected;
   readPads(getPads(), pad);
-  if (pad.connected) {
-    if (anyPadButton(pad) || padSteering(pad, G.prefs) !== null) padUsed = true;
-  } else {
-    // Pause if the pad that was driving goes away (unplugged, or out of battery).
-    if (wasConnected && padUsed && G.gameOn) G.pauseRequested = true;
-    padUsed = false;
+  // First read of a game or after a pause: a pad that went away meanwhile is no reason to pause, and
+  // a button still held from the menu doesn't pause or abort until it's pressed again.
+  if (playBegins) {
+    playBegins = false;
+    if (!pad.indexes.includes(padInUse)) padInUse = -1;
+    for (const e of [kAbort, kPause]) padHeldOver[e] = true;
   }
+  // Pause if the pad that was driving goes away (unplugged, or out of battery).
+  if (padInUse >= 0 && !pad.indexes.includes(padInUse)) {
+    if (G.gameOn) G.pauseRequested = true;
+    padInUse = -1;
+  }
+  if (pad.active.length && !pad.active.includes(padInUse)) [padInUse] = pad.active;
+  for (const e of [kAbort, kPause]) if (!padElement(pad, G.prefs, e)) padHeldOver[e] = false;
 }
 
 const gInputData = newInputData();
@@ -225,6 +241,7 @@ const gLastScan = new Array(kNumElements).fill(false);
 
 export function InputMode() {
   gLastScan.fill(false);
+  playBegins = true;
 }
 
 function ThrottleReset(throttle) {
@@ -329,7 +346,7 @@ export function Input() {
   }
   // GetEvent: report elements whose state changed since the last poll.
   for (let element = 0; element < kNumElements; element++) {
-    const scan = GetElement(element);
+    const scan = padHeldOver[element] ? KeyElement(element) : GetElement(element);
     if (scan === gLastScan[element]) continue;
     gLastScan[element] = scan;
     switch (element) {

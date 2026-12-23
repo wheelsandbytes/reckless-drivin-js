@@ -1,7 +1,7 @@
 // Customization panel: the side panel next to the game. Picks a level, a vehicle, lives and
 // add-ons, starts games and checks they apply (the level only as the starting level; vehicle and
 // add-ons on every later level and after a respawn), that high scores are disabled (but not by the
-// quieter sirens), that the game and panel never overlap, that the game's prefs/high-score storage
+// siren volume), that the game and panel never overlap, that the game's prefs/high-score storage
 // is untouched, and that reset restores the defaults. Screenshots go to test/out/.
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -31,6 +31,11 @@ const abort = async () => {
 };
 const blur = () => page.evaluate(() => document.activeElement?.blur());
 const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('rd-customize')));
+// The siren slider: its value, the percentage shown next to it, and whether it has the focus.
+const siren = () => page.evaluate(() => {
+  const el = document.querySelector('#rd-customize [name=sirenVolume]');
+  return [el.value, document.querySelector('#rd-customize [data-role=sirenPercent]').textContent, document.activeElement === el];
+});
 const gameStorage = () => page.evaluate(() => localStorage.getItem('recklessDrivin.prefs'));
 const statusText = () => page.textContent(`${P} [data-role=status]`);
 const collapsed = () => page.evaluate(() => document.getElementById('rd-customize').classList.contains('rd-collapsed'));
@@ -91,6 +96,8 @@ try {
   assert.equal((await page.$$(`${P} [name=addon]`)).length, 4);
   assert.equal((await page.$$(`${P} [name=level] option`)).length, 10);
   assert.equal(await G('G.sirenVolume'), 1);
+  assert.deepEqual(await siren(), ['100', '100%', false]);
+  assert.ok(await page.$eval(`${P} .rd-panel-body`, (b) => b.scrollWidth <= b.clientWidth), 'nothing sticks out of the panel');
   for (const [w, h] of [[800, 600], [1440, 900], [1200, 400], [700, 900]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(300);
@@ -115,15 +122,39 @@ try {
   assert.equal(await saved(), null);
   await page.screenshot({ path: join(out, 'customize-panel-invalid-800x600.png') });
 
-  // Quieter sirens alone: saved, applied at once, and high scores stay on.
+  // The siren volume alone: saved, applied at once, and high scores stay on.
   await page.fill(`${P} [name=lives]`, '3');
   await page.fill(`${P} [name=car]`, '128');
   await page.fill(`${P} [name=mines]`, '0');
   await page.fill(`${P} [name=missiles]`, '0');
-  await page.check(`${P} [name=quietSirens]`);
-  assert.equal(await G('G.sirenVolume'), 0.5);
-  assert.match(await statusText(), /High Scores are enabled/);
-  assert.equal((await saved()).quietSirens, true);
+  assert.equal(await page.getByRole('slider', { name: 'Police siren volume', exact: true }).count(), 1);
+  for (const v of [0, 35]) {
+    await page.fill(`${P} [name=sirenVolume]`, String(v));
+    assert.equal(await G('G.sirenVolume'), v / 100);
+    assert.equal((await siren())[1], `${v}%`);
+    assert.match(await statusText(), /High Scores are enabled/);
+    assert.equal((await saved()).sirenVolume, v);
+    await page.reload();
+    await atMenu();
+    assert.deepEqual(await siren(), [String(v), `${v}%`, false], 'kept after a reload');
+    assert.equal(await G('G.sirenVolume'), v / 100);
+  }
+  await page.fill(`${P} [name=sirenVolume]`, '100');
+  assert.equal(await G('G.sirenVolume'), 1);
+  assert.equal(await saved(), null);
+  // The older half-volume checkbox: checked becomes 50%, unchecked 100%.
+  for (const [old, v] of [[true, 50], [false, 100]]) {
+    await page.evaluate((quietSirens) => localStorage.setItem('rd-customize', JSON.stringify({ level: 1, quietSirens })), old);
+    await page.reload();
+    await atMenu();
+    assert.deepEqual(await siren(), [String(v), `${v}%`, false], `quietSirens ${old}`);
+    assert.equal(await G('G.sirenVolume'), v / 100);
+    assert.match(await statusText(), /High Scores are enabled/);
+    const c = await saved();
+    assert.ok(old ? c.sirenVolume === 50 && !('quietSirens' in c) : c === null, 'saved in the new form');
+  }
+  await page.fill(`${P} [name=sirenVolume]`, '35');
+  await page.waitForTimeout(800);
 
   // Level 9, vehicle 129, Turbo Engine + Spikes + Add-ons Lock; saved under its own key.
   await page.selectOption(`${P} [name=level]`, '9');
@@ -131,7 +162,7 @@ try {
   assert.equal(await page.textContent(`${P} [data-role=carError]`), '');
   for (const bit of [kAddOnTurbo, kAddOnSpikes, kAddOnLock]) await page.check(`${P} [name=addon][value="${bit}"]`);
   assert.match(await statusText(), /High Scores are disabled/);
-  assert.deepEqual(await saved(), { level: 9, car: kVehicle, addOns: forced, lives: 3, mines: 0, missiles: 0, quietSirens: true, hiRes: true });
+  assert.deepEqual(await saved(), { level: 9, car: kVehicle, addOns: forced, lives: 3, mines: 0, missiles: 0, sirenVolume: 35, hiRes: true });
   for (const [w, h] of [[800, 600], [1440, 900], [640, 480]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(300);
@@ -166,11 +197,77 @@ try {
   await page.fill(`${P} [name=mines]`, '12');
   await page.fill(`${P} [name=missiles]`, '7');
   await page.fill(`${P} [name=car]`, '128'); // the standard car dies reliably in the grass
-  await page.uncheck(`${P} [name=quietSirens]`);
+  await page.fill(`${P} [name=sirenVolume]`, '100');
   await blur();
   assert.equal(await G('G.sirenVolume'), 1);
   assert.equal(await G('G.forcedAddOns'), forced);
   assert.equal(await G('G.playerLives'), 3);
+
+  // A siren that is already playing follows the slider.
+  const gains = await page.evaluate(async () => {
+    const { PlaySound, BeQuiet, StartCarChannels } = await import('/src/sound.js');
+    const made = [];
+    const { createGain } = BaseAudioContext.prototype;
+    BaseAudioContext.prototype.createGain = function () {
+      const g = createGain.call(this);
+      made.push(g);
+      return g;
+    };
+    BeQuiet();
+    PlaySound(window.RD.G.cameraObj.pos, { x: 0, y: 0 }, 1, 1, 131);
+    BaseAudioContext.prototype.createGain = createGain;
+    const slider = document.querySelector('#rd-customize [name=sirenVolume]');
+    const read = {};
+    for (const v of [100, 50, 0, 100]) {
+      slider.value = v;
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+      (read[v] ??= []).push(made.map((g) => g.gain.value));
+    }
+    BeQuiet();
+    StartCarChannels();
+    return read;
+  });
+  console.log('playing siren gains', JSON.stringify(gains));
+  assert.equal(gains[100][0].length, 2);
+  assert.ok(gains[100][0][0] > 0);
+  assert.deepEqual(gains[100][1], gains[100][0]);
+  assert.deepEqual(gains[50][0], gains[100][0].map((g) => Math.trunc(g * 128) / 256));
+  assert.deepEqual(gains[0][0], [0, 0]);
+
+  // Dragging the slider updates it on the way and gives the arrow keys back to the game on release,
+  // even outside the slider. Arrow keys on the focused slider adjust it and don't reach the game.
+  await page.evaluate(() => {
+    window.gameKeys = [];
+    window.addEventListener('keydown', (e) => window.gameKeys.push(e.code));
+  });
+  await page.locator(`${P} [name=sirenVolume]`).scrollIntoViewIfNeeded();
+  const box = await page.locator(`${P} [name=sirenVolume]`).boundingBox();
+  const midY = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width - 8, midY);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, midY, { steps: 4 });
+  const [half, halfText, focused] = await siren();
+  assert.ok(Math.abs(half - 50) <= 3, `dragged to the middle: ${half}`);
+  assert.equal(halfText, `${half}%`);
+  assert.equal(await G('G.sirenVolume'), half / 100);
+  assert.equal(focused, true);
+  await page.mouse.move(box.x - 60, midY - 40, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  assert.deepEqual(await siren(), ['0', '0%', false]);
+  await page.keyboard.press('ArrowRight');
+  assert.deepEqual(await siren(), ['0', '0%', false]);
+  assert.deepEqual(await page.evaluate('window.gameKeys'), ['ArrowRight'], 'arrow keys drive again');
+  await page.focus(`${P} [name=sirenVolume]`);
+  for (const key of ['ArrowRight', 'ArrowUp', 'ArrowLeft']) await page.keyboard.press(key);
+  assert.deepEqual(await siren(), ['1', '1%', true]);
+  assert.equal(await G('G.sirenVolume'), 0.01);
+  assert.deepEqual(await page.evaluate('window.gameKeys'), ['ArrowRight'], 'slider keys stay in the panel');
+  await page.keyboard.press('Escape');
+  assert.equal((await siren())[2], false, 'Esc leaves the slider');
+  assert.equal(await G('G.gameOn'), true);
+  await page.fill(`${P} [name=sirenVolume]`, '100');
+  await blur();
 
   // Lose a life: the lock is used up, but every forced add-on (the lock too) is back on respawn.
   await page.evaluate(() => {
@@ -281,10 +378,11 @@ try {
   await abort();
 
   // Reset to defaults clears the key, and the next game is the normal one.
-  await page.check(`${P} [name=quietSirens]`);
+  await page.fill(`${P} [name=sirenVolume]`, '35');
   await page.click(`${P} [name=reset]`);
   assert.equal(await saved(), null);
   assert.equal(await G('G.sirenVolume'), 1);
+  assert.deepEqual(await siren(), ['100', '100%', false]);
   assert.match(await statusText(), /High Scores are enabled/);
   assert.equal(await page.inputValue(`${P} [name=level]`), '1');
   assert.equal(await page.inputValue(`${P} [name=car]`), '128');

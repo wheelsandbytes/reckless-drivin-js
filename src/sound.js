@@ -107,6 +107,20 @@ function stopVoice(v) {
 
 const toVol = (x) => Math.trunc(0x100 * x) / 0x100;
 
+// Sets a channel voice's gains. The police siren is scaled by the customization panel's volume (an
+// addition); at 100% that changes nothing.
+function applyVolume(voice) {
+  const scale = voice.id === kSirenSound ? G.sirenVolume : 1;
+  voice.left.gain.value = toVol(voice.volL * scale);
+  voice.right.gain.value = toVol(voice.volR * scale);
+}
+
+// Customization panel: 0 to 1. Also applies to a siren that is already playing.
+export function SetSirenVolume(volume) {
+  G.sirenVolume = volume;
+  for (const c of channels) if (c.source?.id === kSirenSound) applyVolume(c.source);
+}
+
 function playOnChannel(id, volL, volR, pos) {
   const sound = sounds.get(id);
   if (!sound || !sound.buffers.length) return;
@@ -129,8 +143,8 @@ function playOnChannel(id, volL, volR, pos) {
   chan.priority = sound.priority;
   stopVoice(chan.source);
   const voice = makeVoice(sound.buffers[RanInt(0, sound.buffers.length)], false);
-  voice.left.gain.value = toVol(volL * dist);
-  voice.right.gain.value = toVol(volR * dist);
+  Object.assign(voice, { id, volL: volL * dist, volR: volR * dist });
+  applyVolume(voice);
   voice.source.onended = () => {
     if (chan.source === voice) {
       chan.priority = 0;
@@ -146,7 +160,6 @@ export function PlaySound(pos, velo, freq, vol, id) {
   let pan = (pos.x - G.cameraObj.pos.x) * (1 / kMaxPanDist);
   if (Math.abs(pan) > 1) pan = pan > 0 ? 1 : -1;
   vol *= gVolume();
-  if (id === kSirenSound) vol *= G.sirenVolume; // customization panel (an addition)
   playOnChannel(id, vol * (1 - pan), vol * (1 + pan), pos);
 }
 

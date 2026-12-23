@@ -5,6 +5,7 @@
 import { G } from './state.js';
 import { setReservedRight } from './scale.js';
 import { padGuide } from './gamepad.js';
+import { SetSirenVolume } from './sound.js';
 import {
   addOnChoices, defaultCustomization, isCustomized, parseVehicleID, parseLives, parseWeapons,
   loadCustomization, saveCustomization, kMaxLives, kMaxWeapons,
@@ -66,7 +67,9 @@ export function initCustomizePanel() {
         <label><input type="checkbox" name="hiRes" disabled> High resolution</label>
         <p class="rd-small">Applies right away; High Scores stay enabled.</p></fieldset>
       <fieldset><legend>Sound</legend>
-        <label><input type="checkbox" name="quietSirens" disabled> Police sirens at half volume</label>
+        <label>Police siren volume
+          <span class="rd-range"><input name="sirenVolume" type="range" min="0" max="100" step="1" value="100" disabled>
+            <span data-role="sirenPercent" aria-hidden="true">100%</span></span></label>
         <p class="rd-small">Applies right away; High Scores stay enabled.</p></fieldset>
       <fieldset><legend>Gamepad controls</legend>
         <dl class="rd-guide" data-role="padGuide"></dl>
@@ -83,7 +86,7 @@ export function initCustomizePanel() {
   const lives = q('[name=lives]');
   const mines = q('[name=mines]');
   const missiles = q('[name=missiles]');
-  const quietSirens = q('[name=quietSirens]');
+  const sirenVolume = q('[name=sirenVolume]');
   const hiRes = q('[name=hiRes]');
   const boxes = [...panel.querySelectorAll('[name=addon]')];
   let ready = false;
@@ -120,7 +123,7 @@ export function initCustomizePanel() {
     lives.value = String(c.lives);
     mines.value = String(c.mines);
     missiles.value = String(c.missiles);
-    quietSirens.checked = c.quietSirens;
+    sirenVolume.value = String(c.sirenVolume);
     hiRes.checked = c.hiRes;
     for (const b of boxes) b.checked = !!(c.addOns & Number(b.value));
   };
@@ -151,11 +154,13 @@ export function initCustomizePanel() {
       lives: n ?? saved.lives,
       mines: weapons.mines ?? saved.mines,
       missiles: weapons.missiles ?? saved.missiles,
-      quietSirens: quietSirens.checked,
+      sirenVolume: Number(sirenVolume.value),
       hiRes: hiRes.checked,
     };
     saveCustomization(localStorage, c);
-    G.sirenVolume = c.quietSirens ? 0.5 : 1;
+    SetSirenVolume(c.sirenVolume / 100);
+    q('[data-role=sirenPercent]').textContent = `${c.sirenVolume}%`;
+    sirenVolume.setAttribute('aria-valuetext', `${c.sirenVolume}%`);
     G.hiRes = c.hiRes;
     const on = isCustomized(c);
     const status = q('[data-role=status]');
@@ -170,6 +175,21 @@ export function initCustomizePanel() {
     show(defaultCustomization());
     update(); // saveCustomization clears the key for the defaults
   });
+
+  // After a mouse or touch drag the slider gives up the focus, so the arrow keys go on driving the
+  // car. Adjusting it with the keyboard keeps the focus. The release can be outside the slider, and
+  // a tap focuses it only after pointerup, just before the click.
+  const blurSlider = () => setTimeout(() => sirenVolume.blur());
+  sirenVolume.addEventListener('pointerdown', () => {
+    const released = new AbortController();
+    for (const type of ['pointerup', 'pointercancel']) {
+      window.addEventListener(type, () => {
+        released.abort();
+        blurSlider();
+      }, { capture: true, signal: released.signal });
+    }
+  });
+  sirenVolume.addEventListener('click', blurSlider);
 
   // Keys typed into the panel stay in the panel; the game's key handler on window never sees them.
   // Esc hands the keyboard back to the game.

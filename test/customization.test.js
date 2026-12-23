@@ -14,7 +14,7 @@ test('one checkbox per add-on, named as in the game', () => {
 });
 
 test('defaults are the normal game and are not customized', () => {
-  assert.deepEqual(defaultCustomization(), { level: 1, car: 128, addOns: 0, lives: 3, mines: 0, missiles: 0, quietSirens: false, hiRes: true });
+  assert.deepEqual(defaultCustomization(), { level: 1, car: 128, addOns: 0, lives: 3, mines: 0, missiles: 0, sirenVolume: 100, hiRes: true });
   assert.equal(isCustomized(defaultCustomization()), false);
 });
 
@@ -28,8 +28,21 @@ test('any change from the defaults counts as customized', () => {
   assert.equal(isCustomized({ ...d, missiles: 1 }), true);
 });
 
-test('quieter sirens are audio only and keep high scores', () => {
-  assert.equal(isCustomized({ ...defaultCustomization(), quietSirens: true }), false);
+test('the siren volume is audio only and keeps high scores', () => {
+  for (const sirenVolume of [0, 35, 100]) assert.equal(isCustomized({ ...defaultCustomization(), sirenVolume }), false);
+});
+
+test('the siren volume is a whole percentage from 0 to 100', () => {
+  for (const v of [0, 1, 35, 100]) assert.equal(normalizeCustomization({ sirenVolume: v }).sirenVolume, v);
+  for (const bad of [-1, 101, 2.5, '50', null, true, NaN]) assert.equal(normalizeCustomization({ sirenVolume: bad }).sirenVolume, 100, String(bad));
+});
+
+test('the older quietSirens setting becomes a siren volume', () => {
+  const d = defaultCustomization();
+  assert.deepEqual(normalizeCustomization({ quietSirens: true }), { ...d, sirenVolume: 50 });
+  assert.deepEqual(normalizeCustomization({ quietSirens: false }), d);
+  assert.deepEqual(normalizeCustomization({ quietSirens: 1 }), d);
+  assert.equal(normalizeCustomization({ quietSirens: true, sirenVolume: 80 }).sirenVolume, 80);
 });
 
 test('high-resolution graphics are on by default, keep high scores, and turning them off is saved', () => {
@@ -48,13 +61,13 @@ test('normalize fills in missing or bad fields (older or damaged saves)', () => 
   assert.deepEqual(normalizeCustomization(null), defaultCustomization());
   const d = defaultCustomization();
   assert.deepEqual(normalizeCustomization({ level: 4 }), { ...d, level: 4 });
-  assert.deepEqual(normalizeCustomization({ level: 11, car: '130', addOns: 1.5, lives: 100, quietSirens: 1 }), d);
+  assert.deepEqual(normalizeCustomization({ level: 11, car: '130', addOns: 1.5, lives: 100, sirenVolume: 101 }), d);
   assert.deepEqual(normalizeCustomization({ lives: 0 }), d);
   assert.deepEqual(normalizeCustomization({ mines: -1, missiles: 100 }), d);
   assert.deepEqual(normalizeCustomization({ mines: 99, missiles: 0 }), { ...d, mines: 99 });
   assert.deepEqual(
-    normalizeCustomization({ level: 0, car: 200, addOns: kAddOnTurbo | 1, lives: 99, quietSirens: true }),
-    { ...d, car: 200, addOns: kAddOnTurbo, lives: 99, quietSirens: true },
+    normalizeCustomization({ level: 0, car: 200, addOns: kAddOnTurbo | 1, lives: 99, sirenVolume: 0 }),
+    { ...d, car: 200, addOns: kAddOnTurbo, lives: 99, sirenVolume: 0 },
   );
 });
 
@@ -87,12 +100,13 @@ test('storage: own key, defaults remove it, bad data reads as defaults', () => {
   const storage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
   assert.equal(kCustomizeKey, 'rd-customize');
   assert.deepEqual(loadCustomization(storage), defaultCustomization());
-  const c = { ...defaultCustomization(), level: 5, quietSirens: true };
+  const c = { ...defaultCustomization(), level: 5, sirenVolume: 35 };
   saveCustomization(storage, c);
   assert.deepEqual([...m.keys()], ['rd-customize']);
   assert.deepEqual(loadCustomization(storage), c);
-  saveCustomization(storage, { ...defaultCustomization(), quietSirens: true });
-  assert.ok(m.has('rd-customize'), 'quiet sirens alone is still saved');
+  const silent = { ...defaultCustomization(), sirenVolume: 0 };
+  saveCustomization(storage, silent);
+  assert.deepEqual(loadCustomization(storage), silent, 'the siren volume alone is still saved');
   saveCustomization(storage, defaultCustomization());
   assert.equal(m.size, 0);
   m.set('rd-customize', '{oops');

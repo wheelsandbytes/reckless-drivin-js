@@ -117,11 +117,12 @@ version.
   **mines** and **missiles** (0–99 each; the original starts with none, and they carry over between
   levels and are lost on death as usual), and **add-ons always on** (Turbo Engine, Spikes, Police
   Jammer, Add-ons Lock), which stay on for every level and come back after losing a life. These
-  apply at the next game start. **Police sirens at half volume** applies right away and only affects
-  the siren. Settings are saved in localStorage under `rd-customize`, apart from the game's
-  preferences and high scores. While the level, vehicle, lives, mines, missiles or add-ons differ
-  from the defaults, high scores and best lap times are disabled (the quieter sirens don't count).
-  To turn it off, press **Reset to defaults** in the panel.
+  apply at the next game start. **Police siren volume** (0–100%; 100% is the original's
+  volume) applies right away and only affects the siren. Settings are saved in localStorage under
+  `rd-customize`, apart from the game's preferences and high scores. While the level, vehicle,
+  lives, mines, missiles or add-ons differ from the defaults, high scores and best lap times are
+  disabled (the siren volume doesn't count). To turn it off, press **Reset to defaults** in the
+  panel.
 - **High-resolution graphics.** During play, the road, cars and effects are drawn at 1280×960 from
   the original artwork, which has more detail than 640×480 shows when the camera zooms out. The
   dashboard, text and menus are 640×480 graphics and are only enlarged. Gameplay is identical and

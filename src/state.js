@@ -165,7 +165,7 @@ export const G = {
   customized: false, // customization panel settings differ from the defaults
   forcedAddOns: 0, // add-ons the customization panel keeps on
   hiRes: true, // customization panel: high-resolution graphics
-  sirenVolume: 1, // customization panel: police siren volume (1 or 0.5)
+  sirenVolume: 1, // customization panel: police siren volume, 0 to 1
   gameOn: false,
   exit: false,
 

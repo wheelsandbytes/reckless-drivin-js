@@ -18,15 +18,16 @@ export const kDefaultLives = 3;
 export const kMaxLives = 99; // the HUD shows two digits
 export const kMaxWeapons = 99; // starting mines and missiles; the original starts with none
 
-// level, car, addOns, lives, mines and missiles change the game; quietSirens (police siren at half
-// volume) and hiRes (high-resolution graphics) don't, so they don't count as a change for high scores.
+// level, car, addOns, lives, mines and missiles change the game; sirenVolume (police siren volume in
+// percent) and hiRes (high-resolution graphics) don't, so they don't count as a change for high scores.
 export function defaultCustomization() {
-  return { level: 1, car: kNormalPlayerCarID, addOns: 0, lives: kDefaultLives, mines: 0, missiles: 0, quietSirens: false, hiRes: true };
+  return { level: 1, car: kNormalPlayerCarID, addOns: 0, lives: kDefaultLives, mines: 0, missiles: 0, sirenVolume: 100, hiRes: true };
 }
 
 const inRange = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 const validLives = (n) => inRange(n, 1, kMaxLives);
 const validWeapons = (n) => inRange(n, 0, kMaxWeapons);
+const validPercent = (n) => inRange(n, 0, 100);
 
 // Fills in missing or bad fields with defaults (prefs saved before this existed have none).
 export function normalizeCustomization(c, numLevels = 10) {
@@ -38,9 +39,11 @@ export function normalizeCustomization(c, numLevels = 10) {
   const lives = validLives(c.lives) ? c.lives : d.lives;
   const mines = validWeapons(c.mines) ? c.mines : d.mines;
   const missiles = validWeapons(c.missiles) ? c.missiles : d.missiles;
-  const quietSirens = typeof c.quietSirens === 'boolean' ? c.quietSirens : d.quietSirens;
+  // Older saves have quietSirens (sirens at half volume) instead of sirenVolume.
+  const savedVolume = c.sirenVolume === undefined && c.quietSirens === true ? 50 : c.sirenVolume;
+  const sirenVolume = validPercent(savedVolume) ? savedVolume : d.sirenVolume;
   const hiRes = typeof c.hiRes === 'boolean' ? c.hiRes : d.hiRes;
-  return { level, car, addOns, lives, mines, missiles, quietSirens, hiRes };
+  return { level, car, addOns, lives, mines, missiles, sirenVolume, hiRes };
 }
 
 // True if the settings change the game (high scores are then disabled).
@@ -54,7 +57,7 @@ export function isCustomized(c) {
 
 const isDefault = (c) => {
   const d = defaultCustomization();
-  return !isCustomized(c) && c.quietSirens === d.quietSirens && c.hiRes === d.hiRes;
+  return !isCustomized(c) && c.sirenVolume === d.sirenVolume && c.hiRes === d.hiRes;
 };
 
 // Parses the Vehicle# field: a whole number that is an entry in pack 128 (object types), the same

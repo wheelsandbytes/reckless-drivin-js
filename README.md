@@ -138,7 +138,7 @@ version.
   the customization panel lists the buttons currently assigned. On
   controllers without the standard mapping, such as some joysticks and wheels, only assigned buttons
   work. The game pauses if the pad in use disconnects. Without a pad connected nothing changes.
-  Tested in Chrome; pads don't work in Safari yet.
+  Tested with a SteelSeries Nimbus+ over Bluetooth, in Chrome and Safari on macOS.
 
 ## Differences from the original
 
